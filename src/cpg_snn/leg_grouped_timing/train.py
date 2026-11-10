@@ -58,9 +58,9 @@ def main():
     tp.make_objective(args, run)              # spike objective
     tp.write_config(args, run)                # config, written before training
     tp.train(args, run)                       # train, then reload the best checkpoint
-    tp.evaluate(args, run)                    # [6/6] reconstruction, transitions, outcome
-    tp.export(args, run)                      # ONNX export (--export_onnx 1)
-    tp.visualize(args, run)                   # [7/7] end-of-run visualization
+    tp.evaluate(args, run)                    # [6/7] record the outcome in the config
+    # tp.export(args, run)                    # ONNX export: disabled, not in use
+    tp.visualize(args, run)                   # [7/7] visualize.py, recon + transitions included
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ from .data import (
     default_leg_layout, load_gait_tables, upsample_gait_tables,
 )
 from .model import DenseSNN, TimingGroupedSNN, _TAU_DRIVE_BURSTS, grad_blocks
-from .plotting import plot_cpg_raster, plot_reconstruction, plot_training_curves, plot_transition
+from .plotting import plot_cpg_raster, plot_training_curves
 from .run_io import build_run_config, export_onnx, record_training_outcome, write_run_config
 from .training import (
     StreamSampler, _BAND_FRAC_MIN_COUNT, _BAND_FRAC_PLAIN, _SAT_FRAC,
@@ -40,6 +40,18 @@ def setup(args, run):
     out_dir = outputs_path(this_file_dir, args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     print(f"Device : {device}\nOutput : {out_dir.resolve()}")
     print(f"Arch   : {args.arch}\n")
+    # Unset (None) penalty schedule -> fractions of --epochs. Resolved in args itself, before the
+    # config is written, so the config records the numbers actually used (and every reader of
+    # args.lambda_hold / lambda_warmup sees an int).
+    auto = []
+    if args.lambda_hold is None:
+        args.lambda_hold = int(args.epochs) // 6
+        auto.append(f"--lambda_hold {args.lambda_hold} (epochs // 6)")
+    if args.lambda_warmup is None:
+        args.lambda_warmup = int(args.epochs) // 2
+        auto.append(f"--lambda_warmup {args.lambda_warmup} (epochs // 2)")
+    if auto:
+        print(f"Penalty schedule from --epochs {args.epochs}: {', '.join(auto)}\n")
     run.device = device
     run.out_dir = out_dir
     run.rng = rng
@@ -573,18 +585,11 @@ def make_objective(args, run):
     """The spike-statistics objective."""
     cpg_R, cpg_rate, gait_tables, period = run.cpg_R, run.cpg_rate, run.gait_tables, run.period
 
-    # Forced off under cpg / cpg_lif; the reason is printed below.
+    # Forced off under cpg / cpg_lif.
     if args.drive_source in ("cpg", "cpg_lif") and args.spike_objective != "none":
-        why = ("The CPG's spikes are an input, not a learnable train, so a "
-               "spike penalty on them has zero gradient."
-               if args.drive_source == "cpg" else
-               "The drive LIF's spike count is a STAIRCASE in s_gate -- flat "
-               "over ~94% of its range -- so a penalty on the count has zero "
-               "true gradient almost everywhere. --drive_lambda on |s_gate| "
-               "is the smooth, monotonically equivalent version, and the "
-               "spike count is REPORTED rather than penalized.")
-        print(f"      NOTE --drive_source {args.drive_source}: forcing "
-              f"--spike_objective none (was {args.spike_objective!r}). {why}")
+        # Silently: the spike objective has no meaning without a timing layer (CPG spikes are an
+        # input, and the drive LIF's count is a staircase in s_gate with zero gradient almost
+        # everywhere; --drive_lambda on |s_gate| is the smooth version).
         args.spike_objective = "none"
     spike_obj = make_spike_objective(
         args.spike_objective,
@@ -689,36 +694,22 @@ def train(args, run):
 
 
 def evaluate(args, run):
-    """[6/6] Reconstruction and transition figures; record the outcome."""
-    best, cfg, device, final_lr = run.best, run.cfg, run.device, run.final_lr
-    gait_names, hist, leg_cols, model = run.gait_names, run.hist, run.leg_cols, run.model
-    n_joints, out_dir, period, spikes = run.n_joints, run.out_dir, run.period, run.spikes
-    t_lo, t_split, targets, tgt_range = run.t_lo, run.t_split, run.targets, run.tgt_range
-    timing_stats, valid = run.timing_stats, run.valid
+    """[6/7] Record the training outcome in the config. The reconstruction / transition
+    figures and the per-joint RMSE come from the end-of-run visualization (step 7), which
+    adds the RMSE to the config when it has run."""
+    best, cfg, final_lr = run.best, run.cfg, run.final_lr
+    hist, out_dir, timing_stats = run.hist, run.out_dir, run.timing_stats
 
-    # ── 6. Eval + export ────────────────────────────────────────
-    print("\n[6/6] Evaluation & export ...")
-    t_eval = max(t_split + 800, t_lo + 800)
-    rmse = plot_reconstruction(model, spikes, targets, valid, device,
-                               out_dir, tgt_range, t0=t_eval,
-                               gait_names=gait_names, leg_cols=leg_cols,
-                               n_joints=n_joints, period=period,
-                               n_cycles=args.recon_cycles)
-    plot_transition(model, spikes, targets, device, out_dir, tgt_range,
-                    t0=t_eval, gait_names=gait_names, leg_cols=leg_cols,
-                    g_from=0, g_to=1)
-
-    # Complete the config with what only a finished run knows and write it BEFORE the ONNX
-    # export, so an export failure cannot lose it.
+    print("\n[6/7] Recording the training outcome ...")
     record_training_outcome(cfg, args=args, best=best, hist=hist,
                             final_lr=final_lr, timing_stats=timing_stats,
-                            rmse=rmse)
+                            rmse=None)
     write_run_config(cfg, out_dir)
 
 
-
 def export(args, run):
-    """ONNX export (--export_onnx 1)."""
+    """ONNX export (--export_onnx 1). Not called: train.py's call is commented out (ONNX is
+    not in use), and --export_onnx is commented out of train_args.py with it."""
     device, model, out_dir = run.device, run.model, run.out_dir
     # Gated, and the only route into ONNX code (export_onnx is the sole user of torch.onnx and
     # onnxruntime). Skipping it leaves the model as an export would (it restores the compiled
@@ -730,27 +721,80 @@ def export(args, run):
 
 
 
+def _viz_checkpoint(args, run):
+    """Which checkpoint the end-of-run visualization should load: None = best_model.pt, else
+    the latest epoch<N>.pt snapshot. Under the sparsity penalty the lowest val loss tends to
+    come from before the penalty bit (--lambda_hold), so when the LAST new best fell in the
+    first half of the epochs actually completed (a Ctrl+C run counts what it finished), that
+    best is treated as a penalty artifact and the newest snapshot is used instead, provided
+    one exists and is newer than the best.
+    """
+    val = np.asarray(run.hist.get("val", []), dtype=np.float64)
+    done = len(val)
+    if done == 0 or not np.isfinite(val).any():
+        return None
+    # First minimum = the epoch that wrote best_model.pt (run_training saves on a strict '<').
+    best_ep = int(np.nanargmin(val)) + 1
+    if best_ep > done / 2:
+        print(f"  Last new best at epoch {best_ep} of {done} (second half): "
+              f"visualizing best_model.pt")
+        return None
+    every = int(args.save_model_every)
+    last = (done // every) * every if every > 0 else 0
+    bar = "  " + "!" * 88
+    print(bar)
+    print(f"  CHECKPOINT SWITCH: the last new best was epoch {best_ep}, in the first "
+          f"half of the {done} completed epochs,")
+    print(f"  so best_model.pt is treated as a pre-penalty artifact, not the "
+          f"trained model.")
+    if last > best_ep and in_path(run.out_dir, f"epoch{last}.pt").exists():
+        print(f"  -> visualizing the most recent snapshot, epoch{last}.pt, "
+              f"instead of best_model.pt  (writes to viz_epoch{last}/)")
+        print(bar)
+        return f"epoch{last}.pt"
+    why = ("--save_model_every 0 saves no snapshots" if every <= 0 else
+           f"no epoch<N>.pt newer than epoch {best_ep} exists "
+           f"(--save_model_every {every})")
+    print(f"  -> but {why}, so falling back to best_model.pt")
+    print(bar)
+    return None
+
+
 def visualize(args, run):
     """[7/7] End-of-run visualization, then the final message."""
     out_dir = run.out_dir
 
-    # ── 7. Timing-layer visualization ───────────────────────────
+    # ── 7. Visualization ────────────────────────────────────────
     # Imported here so a run loads the visualization code only when --visualize asks for it.
     # out_dir is both the model dir and the output dir, so figures land in this run's
-    # category folders, and re-reading best_model.pt and the config doubles as an end-of-run
+    # category folders, and re-reading the checkpoint and the config doubles as an end-of-run
     # check that they load.
     if args.visualize and not args.dry_run:
-        print("\n[7/7] Timing-layer visualization ...")
+        print("\n[7/7] Visualization (visualize.py, reconstruction included) ...")
+        ckpt = _viz_checkpoint(args, run)
         try:
             from .viz_pipeline import default_args, run_visualization
-            # recon=0: phase 6 already wrote recon_*.png and transition.png with this run's
-            # --recon_cycles. Use visualize.py --recon 1 to re-plot a checkpoint.
-            run_visualization(out_dir, out_dir,
-                              default_args(gaits_dir=args.gaits_dir, recon=0))
+            # The whole visualize.py run, reconstruction and transitions included, with this run's
+            # --recon_cycles. A snapshot goes exactly where 'visualize.py --ckpt <ckpt>' puts it:
+            # out_dir=None -> viz_<ckpt>/ with suffixed data files.
+            vargs = default_args(gaits_dir=args.gaits_dir, recon=1,
+                                 recon_cycles=args.recon_cycles)
+            if ckpt is None:
+                rmse = run_visualization(out_dir, out_dir, vargs)
+            else:
+                vargs.ckpt = ckpt
+                rmse = run_visualization(out_dir, None, vargs)
+            # The per-joint RMSE the config (and sweep.py's summary) reports, from the checkpoint
+            # just visualized.
+            if rmse is not None:
+                run.cfg["per_joint_rmse_deg"] = np.asarray(rmse).tolist()
+                run.cfg["per_joint_rmse_ckpt"] = ckpt or "best_model.pt"
+                write_run_config(run.cfg, out_dir)
         except Exception as e:
             # Never let plotting lose a finished run: checkpoint, config and metrics are already on disk.
             print(f"  visualization FAILED ({type(e).__name__}: {e})")
             print(f"  training output is intact; rerun with "
-                  f"'python visualize.py --model_dir {args.out_dir or ''}'")
+                  f"'python visualize.py --model_dir {args.out_dir or ''}"
+                  + (f" --ckpt {ckpt}'" if ckpt else "'"))
 
     print(f"\nDone — {out_dir.resolve()}")

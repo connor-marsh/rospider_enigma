@@ -359,8 +359,9 @@ def build_run_config(*, args, model, device, out_dir,
             "state_shapes":     [list(s.shape)
                                  for s in model.init_state(1, "cpu")],
             # Whether cpg_lif_snn_step.onnx was written (the signatures below describe the interface
-            # regardless).
-            "onnx_exported":    bool(args.export_onnx),
+            # regardless). Always False while the export call in train.py is disabled (and
+            # --export_onnx with it).
+            "onnx_exported":    False,
             "onnx_inputs":      ["spikes", "gait"] + list(model.state_names_in),
             "onnx_outputs":     ["angles"] + list(model.state_names_out),
             "weights_file":     "model/best_model.pt",
@@ -421,7 +422,8 @@ def record_training_outcome(cfg, *, args, best, hist, final_lr, timing_stats,
     """Fill the config's end-of-training fields in place and mark it complete."""
     epochs_done = len(hist["train"])
     grad_steps  = epochs_done * args.chunks_per_epoch
-    cfg["per_joint_rmse_deg"] = rmse.tolist()
+    # None until the end-of-run visualization measures it (train_pipeline.visualize fills it in).
+    cfg["per_joint_rmse_deg"] = None if rmse is None else np.asarray(rmse).tolist()
     cfg["timing_layer_stats"] = timing_stats
     tr = cfg["training"]
     tr["epochs_completed"] = int(epochs_done)

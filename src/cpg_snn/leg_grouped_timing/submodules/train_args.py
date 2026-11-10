@@ -180,20 +180,21 @@ def build_parser():
                          "best_model.pt (0 = off). Load with --ckpt epoch<N>.pt "
                          "downstream. The final epoch is saved only if a multiple of "
                          "N.")
-    ap.add_argument("--lambda_hold", type=int, default=50,
+    ap.add_argument("--lambda_hold", type=int, default=None,
                     help="[timing_grouped] Epochs at the start with every sparsity "
                          "penalty at EXACTLY zero, before --lambda_warmup's ramp: with "
                          "the s_gate init spread the PR penalty has a gradient from "
                          "step 1, which would amplify init noise while the task is "
-                         "still finding which channels matter. 0 = ramp from epoch 1.")
-    ap.add_argument("--lambda_warmup", type=int, default=20,
+                         "still finding which channels matter. 0 = ramp from epoch 1. "
+                         "Default (unset): --epochs // 6.")
+    ap.add_argument("--lambda_warmup", type=int, default=None,
                     help="[timing_grouped] Epochs of linear ramp from 0 to full "
                          "strength, after --lambda_hold, for EVERY sparsity penalty "
                          "(--spike_stats_lambda and --drive_lambda). Both can lock in "
                          "structure before the task has said what it needs: PR is "
                          "rich-get-richer (the init leader wins), and an L1 spike cost "
                          "can prune a gated unit into silence it cannot recover from. "
-                         "0 = no ramp.")
+                         "0 = no ramp. Default (unset): --epochs // 2.")
     ap.add_argument("--reinit_dead_after", type=int, default=2,
                     help="[timing_grouped] Rescue a failed (gait, timing unit) pair "
                          "after this many consecutive timing reports in the same "
@@ -261,17 +262,17 @@ def build_parser():
                          "gait switch; memo never spikes, so it adds no tonic drive to "
                          "a spiking layer. 0 = off (what older configs reconstruct "
                          "as).")
-    ap.add_argument("--drive_source", type=str, default="timing",
+    ap.add_argument("--drive_source", type=str, default="cpg_lif",
                     choices=["timing", "cpg", "cpg_lif"],
-                    help="[timing_grouped] What drives the sub-networks. 'timing' "
-                         "(default): the learned timing layer. 'cpg': skip it and "
+                    help="[timing_grouped] What drives the sub-networks. 'timing': "
+                         "the learned timing layer. 'cpg': skip it and "
                          "drive each sub-network straight off the CPG's own channels, "
                          "a fixed, evenly tiled phase basis (a timing unit cannot move "
                          "its phase freely: swapping channels needs a two-step weight "
                          "move that fires at both phases, which gradient descent will "
                          "not traverse). Per-gait selection is s_gate, sparsified by "
                          "--drive_lambda; needs --gate_mode none and forces "
-                         "--spike_objective none. 'cpg_lif': as cpg plus a "
+                         "--spike_objective none. 'cpg_lif' (default): as cpg plus a "
                          "fixed-threshold LIF per (sub-network, channel) between the "
                          "gain and the expansion, so u receives binary SPIKES: halving "
                          "s then drops spikes, which u can only partly make up for "
@@ -401,11 +402,13 @@ def build_parser():
                          "firing report. Slower than --log_every because it "
                          "prints one line per gait; the compute is "
                          "negligible (timing units only, batch 1).")
-    ap.add_argument("--export_onnx", type=int, default=0,
-                    help="1 = export a single-step ONNX graph (cpg_lif_snn_step.onnx) "
-                         "and check it against onnxruntime if installed. Default 0: no "
-                         "ONNX code runs or is imported, so environments without onnx "
-                         "/ onnxscript / onnxruntime work.")
+    # ONNX export disabled, not in use: train.py's tp.export call is commented out, so this
+    # flag would do nothing. Uncomment both together.
+    # ap.add_argument("--export_onnx", type=int, default=0,
+    #                 help="1 = export a single-step ONNX graph (cpg_lif_snn_step.onnx) "
+    #                      "and check it against onnxruntime if installed. Default 0: no "
+    #                      "ONNX code runs or is imported, so environments without onnx "
+    #                      "/ onnxscript / onnxruntime work.")
     ap.add_argument("--visualize", type=int, default=1,
                     help="1 = run visualize.py's timing-layer analysis at the "
                          "end of training, writing into this run's own output "

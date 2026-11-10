@@ -1071,8 +1071,8 @@ def run_training(model, tr_sampler, va_sampler, opt, sched, device, args,
                             sat_streak[p] = 0
 
     except KeyboardInterrupt:
-        # Return normally rather than propagating, so main() still writes the final config and plots
-        # (and ONNX with --export_onnx 1) from the best checkpoint so far.
+        # Return normally rather than propagating, so main() still writes the final config and runs
+        # the end-of-run visualization.
         done = len(hist["train"])
         print()
         print("  " + "-" * 88)
@@ -1080,7 +1080,7 @@ def run_training(model, tr_sampler, va_sampler, opt, sched, device, args,
         print(f"              {done} epoch(s) completed and recorded; the "
               f"partial epoch is discarded.")
         print(f"              Best val MSE so far : {best:.6f}")
-        print( "              Stopping training and proceeding to export.")
+        print( "              Stopping training and proceeding to visualization.")
 
     metrics.close()
     print("  " + "-" * 88)

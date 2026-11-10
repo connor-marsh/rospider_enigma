@@ -207,7 +207,10 @@ def scrape(run_dir):
             except ValueError:
                 return {}
             tr = c.get("training", {}) or {}
-            rm = c.get("per_joint_rmse_deg") or []
+            # (gaits, joints) nested list; flattened so the mean is over every gait and joint (a bare
+            # sum() over the nested list raised TypeError). Older flat lists pass through unchanged.
+            rm = [float(v) for row in (c.get("per_joint_rmse_deg") or [])
+                  for v in (row if isinstance(row, list) else [row])]
             return {"config_status": c.get("status"), "epochs_completed": tr.get("epochs_completed"),
                     "epochs_requested": tr.get("epochs_requested"),
                     "best_val_mse": tr.get("best_val_mse"),

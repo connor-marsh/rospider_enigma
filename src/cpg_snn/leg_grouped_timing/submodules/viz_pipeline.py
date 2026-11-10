@@ -177,10 +177,10 @@ def _build_parser():
     ap.add_argument("--gaits",     type=str, nargs="*", default=None,
                     help="Gait names to plot (default: all in the config).")
     ap.add_argument("--recon", type=int, default=1,
-                    help="1 = also regenerate recon_<gait>.png and transition_*.png "
-                         "(how an already-trained checkpoint gets re-plotted with a "
-                         "different --recon_cycles); train.py passes 0 since it just "
-                         "made them.")
+                    help="1 = also write recon_<gait>.png, rmse_heatmap.png and "
+                         "transition_*.png (also how an already-trained checkpoint "
+                         "gets re-plotted with a different --recon_cycles). train.py's "
+                         "end-of-run call makes them here too.")
     ap.add_argument("--recon_cycles", type=float, default=4.0,
                     help="CPG cycles per reconstruction plot. In cycles rather "
                          "than timesteps so the plot stays readable whether "
@@ -261,7 +261,8 @@ def run_visualization(model_dir, out_dir=None, args=None):
     itself (what train.py passes too): figures land in that run's category folders (see
     OUT_ROUTES in submodules/common.py). The checkpoint and config are re-read from disk rather than
     taking a live model, which doubles as an end-of-run check that the saved artifacts load
-    and run.
+    and run. Returns the (gaits, joints) reconstruction RMSE in degrees, or None under
+    --recon 0, so train.py can record it in the run config.
     """
     args = args if args is not None else default_args()
     model_dir = Path(model_dir)
@@ -663,6 +664,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
     # The figures train.py makes at the end of a run, regenerated so an already-trained model can be
     # re-plotted (the only way to apply a new --recon_cycles to an old checkpoint). targets/valid come
     # from data.build_targets, so they are built exactly as in training.
+    rmse = None
     if args.recon:
         print(f"\n[4b/5] Reconstruction & transitions "
               f"({args.recon_cycles:g} cycles per plot) ...")
@@ -688,7 +690,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
                   f"need {t_eval + need} steps, have {T_all}. Plots will be "
                   f"truncated. Raise --n_steps or lower --recon_cycles.")
 
-        plot_reconstruction(model, spikes, targets, valid, device,
+        rmse = plot_reconstruction(model, spikes, targets, valid, device,
                             out_dir, tgt_range, t0=t_eval,
                             gait_names=all_names, leg_cols=leg_cols,
                             n_joints=n_joints, period=period,
@@ -764,6 +766,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
                              f"{r['rate_per_cycle']:.3f}", int(r["dead"])])
     print(f"    [saved] {pc}")
     print(f"\nDone — {out_dir.resolve()}")
+    return rmse
 
 
 # ═══════════════════════════════════════════════════════════════════
