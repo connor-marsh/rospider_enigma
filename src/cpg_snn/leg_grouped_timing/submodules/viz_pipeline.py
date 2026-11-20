@@ -5,8 +5,9 @@ picks one; train.py calls run_visualization at the end of a run.
 
 What is and is not recoverable
 ------------------------------
-The TIMING layer is exact.  `TimingGroupedSNN.timing_only` re-runs the real
-`_timing` method, so the rasters here are the same spikes the sub-networks
+The TIMING layer is exact.  `TimingGroupedSNN_Legacy.timing_only` re-runs the real
+`_timing` method, and `drive_spikes_only` the drive LIFs (NeuromodGroupedSNN, and the
+legacy class under cpg_lif), so the rasters here are the same spikes the sub-networks
 saw -- not a reconstruction.
 
 The SUB-NETWORK hidden spikes are NOT recoverable from a checkpoint plus a
@@ -20,7 +21,7 @@ a spiking unit lands at `mem_pre - thresh >= 0` and a silent unit lands at
 are indistinguishable.  With --hidden_reset zero (the default) a spiking unit
 lands at exactly 0, which makes this far less ambiguous, though a unit that
 was simply never driven also sits at 0.  Recovering them exactly needs either
-the pre-reset value or a `record=` path added to `TimingGroupedSNN.forward`
+the pre-reset value or a `record=` path added to the model's `forward`
 (which is safe to add: the ONNX wrappers call `step`, not `forward`).  Until
 then this script plots sub-network MEMBRANES, which are exact and carry most
 of the same information, rather than inventing a raster.
@@ -82,7 +83,7 @@ from .analysis import (
     circ_diff, circular_stats, fundamental_phase, gt_degrees,
     predict_and_membranes, timing_raster,
 )
-from .common import PROJECT_DIR, cfg_get, out_path
+from .common import PROJECT_DIR, cfg_get, is_grouped, out_path
 from .cpg import cpg_phase, replay_cpg
 from .data import (
     GAIT_FILES_BY_N, build_targets, default_leg_layout, load_gait_tables,
@@ -351,14 +352,20 @@ def run_visualization(model_dir, out_dir=None, args=None):
     timing_cols = ([list(c) for c in cfg_tcols] if cfg_tcols
                    else [list(g) for g in group_cols])
     timing_map  = cfg_get(cfg, "timing_map")
-    if arch == "timing_grouped" and not getattr(model, "uses_timing", True):
-        # cpg / cpg_lif: no timing layer. n_timing is the CPG channel count there, and the
-        # config's timing_cols (from --timing_shape) is recorded but unused, so comparing the two
-        # is meaningless; with --n_cpg_neurons 18 and per_joint they only matched by coincidence.
-        print(f"  Structure: no timing layer (--drive_source "
-              f"{cfg_get(cfg, 'drive_source', 'cpg')}): {model.n_neurons} CPG channel(s) -> "
-              f"{len(group_cols)} sub-network(s) ({cfg_get(cfg, 'decoder_shape', 'per_leg')})")
-    elif arch == "timing_grouped":
+    if is_grouped(arch) and not getattr(model, "uses_timing", True):
+        # neuromod_grouped, or cpg / cpg_lif: no learned CPG->timing router. n_timing is the CPG
+        # channel count there, and the config's timing_cols (from --timing_shape) is recorded but
+        # unused, so comparing the two is meaningless; with --n_cpg_neurons 18 and per_joint they
+        # only matched by coincidence.
+        if arch == "neuromod_grouped":
+            print(f"  Structure: {model.n_neurons} CPG channel(s) -> timing layer of "
+                  f"{len(group_cols)} x {model.n_neurons} drive LIFs -> {len(group_cols)} "
+                  f"sub-network(s) ({cfg_get(cfg, 'decoder_shape', 'per_leg')})")
+        else:
+            print(f"  Structure: no timing layer (--drive_source "
+                  f"{cfg_get(cfg, 'drive_source', 'cpg')}): {model.n_neurons} CPG channel(s) -> "
+                  f"{len(group_cols)} sub-network(s) ({cfg_get(cfg, 'decoder_shape', 'per_leg')})")
+    elif is_grouped(arch):
         n_t = int(getattr(model, "n_timing", len(timing_cols)))
         if len(timing_cols) != n_t:
             raise ValueError(
@@ -389,7 +396,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
     else:
         sel = list(enumerate(all_names))
 
-    if arch != "timing_grouped":
+    if not is_grouped(arch):
         print(f"\n  arch={arch} has NO timing layer: emitting the CPG, gait-table and "
               f"tau figures only (timing_summary / alignment_scores are written with "
               f"no rows).")
@@ -419,7 +426,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
     # Computed once before the loop: drive_strength returns all gaits at once and is a pure parameter
     # read. None under --drive_source timing.
     drive_all, drive_spk_all, drive_metric = None, None, "product"
-    if arch == "timing_grouped" and not getattr(model, "uses_timing", True):
+    if is_grouped(arch) and not getattr(model, "uses_timing", True):
         is_lif = bool(getattr(model, "drive_lif", False))
         drive_metric = (("spikes" if is_lif else "product")
                         if args.drive_metric == "auto" else args.drive_metric)
@@ -454,7 +461,8 @@ def run_visualization(model_dir, out_dir=None, args=None):
             D = np.stack(cnts).astype(np.float64)            # (n_gaits,G,C)
             drive_spk_all = trains
         elif drive_metric == "gain":
-            W = model.s_gate.weight.detach()[:len(all_names)]
+            # An nn.Embedding under timing_grouped, a (max_gaits, G, C) Parameter under neuromod_grouped.
+            W = getattr(model.s_gate, "weight", model.s_gate).detach()[:len(all_names)]
             D = W.abs().reshape(len(all_names), model.G,
                                 model.n_neurons).cpu().numpy()
         else:
@@ -488,7 +496,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
                                   for n in model.state_names_in],
                            gname, out_dir, args.dpi, seed=args.seed)
 
-        if arch != "timing_grouped":
+        if not is_grouped(arch):
             continue
 
         # G here is the TIMING-unit count (raster lanes); everything below indexes timing_cols, which is
@@ -627,7 +635,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
     routing = drive_gates = None
     if not args.scores_only:
         print("\n[4/5] Cross-gait figures ...")
-    if arch == "timing_grouped" and summary and not args.scores_only:
+    if is_grouped(arch) and summary and not args.scores_only:
         plot_joint_gait_grid(by_joint, leg_cols, period, out_dir, args.dpi)
         # Column count from the summary's own rows: timing units, or sub-networks under the cpg
         # modes (model.n_timing is the CPG channel count there, which dropped sub-networks).

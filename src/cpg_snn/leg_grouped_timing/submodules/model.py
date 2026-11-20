@@ -1,7 +1,9 @@
 """
 The networks: the surrogate spike function, DenseSNN (the fully connected baseline),
-TimingGroupedSNN (CPG -> timing layer or direct CPG drive -> disconnected sub-networks),
-parameter blocks, and the single-step ONNX wrappers.
+NeuromodGroupedSNN (--arch neuromod_grouped, the current model: CPG -> timing layer of drive
+LIFs -> disconnected sub-networks, gait as a neuromodulatory vector),
+TimingGroupedSNN_Legacy (--arch timing_grouped: the embedding-table version, kept so old runs
+load and can be retrained), parameter blocks, and the single-step ONNX wrappers.
 """
 
 import math
@@ -96,7 +98,7 @@ class DenseSNN(nn.Module):
     narrows it.
 
     readout_hidden, tau_readout_max, bias_mode, hidden_reset, sub_ln and sub_film mean
-    what they mean in TimingGroupedSNN, so this ablation differs from the grouped model
+    what they mean in TimingGroupedSNN_Legacy, so this ablation differs from the grouped model
     only in the factorization. Defaults are the values this class used before the
     options existed, so old checkpoints reconstruct as what they ran.
     """
@@ -213,7 +215,7 @@ class DenseSNN(nn.Module):
             cur1 = self.ln1(cur1)
         if self.sub_film in ("l1", "both"):
             v1 = self.film1(gait)                          # (B, 2H)
-            # See TimingGroupedSNN's film_mode note: gamma is multiplicative
+            # See TimingGroupedSNN_Legacy's film_mode note: gamma is multiplicative
             # and vanishes with the injection, beta is tonic drive.
             cur1 = cur1 * v1[:, :self.H]
             if self.film_mode == "gamma_beta":
@@ -221,7 +223,7 @@ class DenseSNN(nn.Module):
         beta1 = torch.sigmoid(self.beta1_logit)
         mem1  = beta1 * mem1 + cur1
         # Comparison threshold only: the reset below subtracts the fixed
-        # self.thresh, matching TimingGroupedSNN. Resetting by the offset
+        # self.thresh, matching TimingGroupedSNN_Legacy. Resetting by the offset
         # threshold instead lets a unit that learns a low threshold fire
         # easily AND reset by almost nothing, which runs away.
         th1  = self.thresh - self.v1 if self.bias_mode == "voltage" else self.thresh
@@ -265,7 +267,7 @@ class DenseSNN(nn.Module):
 
         Returns (y_seq, state), or (y_seq, state, None) when return_aux=True
         -- this arch has no timing layer, so there are no spikes to report,
-        but the signature matches TimingGroupedSNN so run_training does not
+        but the signature matches the grouped models so run_training does not
         have to know which model it has.
         """
         L, B = x_seq.shape[0], x_seq.shape[1]
@@ -280,8 +282,13 @@ class DenseSNN(nn.Module):
         return torch.stack(ys), state
 
 
-class TimingGroupedSNN(nn.Module):
+class TimingGroupedSNN_Legacy(nn.Module):
     """CPG spikes -> TIMING layer -> G disconnected sub-networks.
+
+    LEGACY (--arch timing_grouped): superseded by NeuromodGroupedSNN, which is this class
+    under drive_source="cpg_lif", gate_mode="none", sub_film="both", sub_ln="none" with
+    every nn.Embedding replaced by a gait-vector product. Kept unchanged so old runs load
+    and can still be trained.
 
         x          (B, n_neurons)  CPG spikes, at most one fires per step
         timing     (B, n_timing)   LIF; per-gait weights from the CPG spikes
@@ -971,6 +978,413 @@ class TimingGroupedSNN(nn.Module):
 
 
 
+class NeuromodGroupedSNN(nn.Module):
+    """CPG spikes -> TIMING layer (drive LIFs) -> G disconnected sub-networks, with the
+    gait entering only as a NEUROMODULATORY vector (no lookup tables).
+
+        x          (B, n_neurons)       CPG spikes, at most one fires per step
+        gait       (B,) int64 index, or (B, max_gaits) float vector
+        timing     (B, G, n_neurons)    one LIF per (sub-network, CPG channel)
+        sub-net g  (B, Hg) x2 + memo    driven by ITS OWN n_neurons timing units
+        y          (B, n_joints)        group g writes only its own columns
+
+    GAIT CONDITIONING. Each step the gait is turned into one vector `gv` (B, max_gaits): a
+    one-hot when an index is given, used as-is when a float vector is given, so a mix such as
+    0.5*fwd + 0.5*left needs no other code path. Every gait-dependent quantity is the same
+    linear map of gv, `q = gv @ Q` with Q a (max_gaits, ...) weight matrix:
+        s_gate       (max_gaits, G, n_neurons)   timing-layer input gain per CPG channel
+        film1/film2  (max_gaits, 2, G, Hg)       per-unit gain gamma [0] and shift beta [1]
+        b_read_gait  (max_gaits, G, Ho)          readout bias current (a plain additive input)
+    s_gate and gamma MULTIPLY activations, which is the neuromodulation framing; beta and
+    the readout bias are ordinary additive inputs. For a one-hot gv this is exactly the
+    row selection an nn.Embedding does (TimingGroupedSNN_Legacy). Rows past n_gaits are
+    headroom for adding a gait; they get no gradient while their gv entry is 0.
+
+    The product is written as a broadcast multiply and sum over the gait axis rather than a
+    matmul: under set_float32_matmul_precision("high") a CUDA matmul may run in TF32,
+    which would round every selected gain to ~10 mantissa bits. Elementwise ops stay in
+    full fp32, so a one-hot gv selects its row bit-exactly.
+
+    TIMING LAYER. One fixed-threshold, zero-reset, fixed-tau LIF per (sub-network g,
+    CPG channel c), input x[c] * s_gate[gait, g, c]. Its binary output reaches layer 1
+    through the gait-shared `u` (G, n_neurons, Hg). Under TimingGroupedSNN_Legacy this is
+    `--drive_source cpg_lif`, and the names (s_gate, u, drive_*, mem_drive, tau_drive) are
+    kept from there so every reporter and penalty works unchanged. Why each part is fixed:
+        threshold: a learnable one reopens the halve-s/double-u escape the LIF exists to
+            bound (see drive_penalty).
+        zero reset: the C units of a sub-network see one channel each and CPG channels
+            never co-fire, so they are mutually exclusive and act as ONE effective timing
+            neuron per sub-network.
+        tau: _TAU_DRIVE_BURSTS burst widths (passed in; the constructor does not know the
+            period): forgets a full cycle of silence, but not a burst.
+
+    SUB-NETWORKS: two LIF layers (block diagonal across groups) and an analog readout
+    `memo` (Ho wide: a bank of low-pass filters, the temporal basis of the output). FiLM
+    (gamma, and beta under film_mode="gamma_beta") is applied on BOTH layers. No LayerNorm.
+
+    bias_mode: "voltage" (default) = per-unit threshold offset, no bias current in the
+    spiking path; "current" = additive bias current; "none". The reset still subtracts the
+    fixed `thresh`. b_read exists only in "current" mode (memo is analog).
+
+    NATURAL GATING (the default setup): bias_mode="voltage", film_mode="gamma_only" and
+    hidden_reset="zero" leave no way for a hidden unit to fire on a step its timing units
+    are silent. --bias_mode current, --film_mode gamma_beta and --hidden_reset subtract
+    each reopen one leak, for A/B. The beta half of the FiLM tables is allocated in both
+    film modes, so parameter shapes never depend on the mode.
+
+    State (9 tensors, same names and order as TimingGroupedSNN_Legacy):
+        mem_timing (B, n_neurons)  unused here; passed through as zeros
+        since_upd  (B, G)          unused here; passed through as zeros
+        mem1, mem2 (B, G, Hg)
+        memo       (B, G, Ho)
+        syn1, syn2 (B, G, Hg)      second-order synaptic currents (--synaptic)
+        syno       (B, G, Ho)      zero unless synaptic="all"
+        mem_drive  (B, G, n_neurons)  the timing layer's membranes
+    mem_timing and since_upd are kept for a planned inference shortcut and so the state
+    arity matches the legacy class.
+    """
+
+    arch = "neuromod_grouped"
+    state_names_in  = TimingGroupedSNN_Legacy.state_names_in
+    state_names_out = TimingGroupedSNN_Legacy.state_names_out
+
+    # Read by the reporters and plotters, which branch on them: there is no learned
+    # CPG->timing router (`timing_only` returns the CPG train), and the timing layer is the
+    # drive LIF. Class constants, not options.
+    uses_timing  = False
+    drive_lif    = True
+    drive_source = "cpg_lif"
+
+    def __init__(self, hidden_per_group=128, n_gaits=4, max_gaits=16,
+                 n_neurons=4, group_cols=None,
+                 n_joints=N_JOINTS, readout_hidden=32,
+                 tau_min=2.0, tau_max=256.0, tau_readout_max=40.0,
+                 film_mode="gamma_only", hidden_reset="zero",
+                 bias_mode="voltage", readout_gait_bias=True,
+                 synaptic="none", tau_syn_min=2.0, tau_syn_max=20.0,
+                 tau_drive=None, slope=25.0, thresh=1.0):
+        super().__init__()
+        if n_gaits > max_gaits:
+            raise ValueError(
+                f"n_gaits ({n_gaits}) > max_gaits ({max_gaits}); raise --max_gaits. "
+                f"Changing max_gaits changes every gait-matrix shape and so invalidates "
+                f"old checkpoints.")
+        for nm, val, ok in (("film_mode", film_mode, ("gamma_only", "gamma_beta")),
+                            ("hidden_reset", hidden_reset, ("zero", "subtract")),
+                            ("bias_mode", bias_mode, ("current", "voltage", "none")),
+                            ("synaptic", synaptic, ("none", "hidden", "all"))):
+            if val not in ok:
+                raise ValueError(f"{nm} must be {'|'.join(ok)}, got {val!r}")
+        if tau_drive is None:
+            raise ValueError(
+                "NeuromodGroupedSNN needs tau_drive (build_model passes "
+                "_TAU_DRIVE_BURSTS * period / n_cpg_neurons; the constructor does not "
+                "know the period).")
+
+        group_cols = (build_group_cols(N_LEGS, n_joints=n_joints)
+                      if group_cols is None else [list(g) for g in group_cols])
+        G  = len(group_cols)
+        C  = len(group_cols[0])             # OUTPUT columns per group
+        Hg = int(hidden_per_group)
+        Ho = int(readout_hidden)
+        M  = int(max_gaits)
+        n_ch = int(n_neurons)               # CPG channels; NOT C (see the assert below)
+
+        self.G, self.Hg, self.Ho, self.C = G, Hg, Ho, C
+        self.H          = Hg                # alias for generic callers
+        self.n_neurons  = n_ch
+        # The CPG channel count: timing_only returns the CPG train, and the reporters size
+        # their per-channel tables from this.
+        self.n_timing   = n_ch
+        self.n_joints   = int(n_joints)
+        self.n_gaits    = int(n_gaits)
+        self.max_gaits  = M
+        self.slope      = slope
+        self.thresh     = thresh
+        self.film_mode  = film_mode
+        self.hidden_reset = hidden_reset
+        self.bias_mode  = bias_mode
+        self.synaptic   = synaptic
+        self.group_cols = group_cols
+        # One entry per sub-network, naming its own timing units. Diagnostics test for this
+        # attribute to tell a grouped model from the dense one; under this class a
+        # sub-network's timing units are its own n_neurons drive LIFs (drive_spikes_only).
+        self.timing_map_list = [[g] for g in range(G)]
+
+        # ── output column routing ─────────────────────────────────
+        flat = [c for grp in group_cols for c in grp]
+        inv  = np.empty(n_joints, dtype=np.int64)
+        for pos, col in enumerate(flat):
+            inv[col] = pos
+        self.register_buffer("out_perm", torch.from_numpy(inv), persistent=False)
+        # 0..max_gaits-1, for building the one-hot gait vector in gait_vector.
+        self.register_buffer("gait_ids", torch.arange(M), persistent=False)
+
+        # ── timing layer: gait gain s_gate, fixed LIF, gait-shared u ──
+        # s_gate init: mean _S_GATE_INIT_MEAN, spread _S_GATE_INIT_SPREAD (see there).
+        self.s_gate = nn.Parameter(
+            (torch.full((M, G, n_ch), _S_GATE_INIT_MEAN)
+             + torch.randn(M, G, n_ch) * _S_GATE_INIT_SPREAD).clamp_(min=1e-3))
+        # Dense at _W1_INIT with no 1/sqrt(n_ch): CPG channels never co-fire, so a hidden
+        # unit receives ONE weight per spiking step, not a sum. Dense, not sparse: a unit
+        # needs some positive weight to ever fire.
+        self.u = nn.Parameter(torch.randn(G, n_ch, Hg) * _W1_INIT)
+        self.tau_drive = float(tau_drive)
+        self.register_buffer(
+            "drive_decay",
+            torch.tensor(math.exp(-1.0 / max(self.tau_drive, 1e-6)),
+                         dtype=torch.float32),
+            persistent=False)
+
+        # ── sub-network layer 2 and readout: block diagonal ───────
+        self.w2 = nn.Parameter(torch.randn(G, Hg, Hg) / math.sqrt(Hg))
+        # C must be the OUTPUT-column count: a wrong C still trains, with all but one
+        # sub-network disconnected.
+        assert C == len(group_cols[0])
+        self.w_read = nn.Parameter(torch.randn(G, Hg, Ho) / math.sqrt(Hg))
+        self.w_out  = nn.Parameter(torch.randn(G, Ho, C) / math.sqrt(Ho))
+        self.b_out  = nn.Parameter(torch.zeros(G, C))
+
+        if bias_mode == "current":
+            self.b1     = nn.Parameter(torch.zeros(G, Hg))
+            self.b2     = nn.Parameter(torch.zeros(G, Hg))
+            self.b_read = nn.Parameter(torch.zeros(G, Ho))
+        elif bias_mode == "voltage":
+            self.v1 = nn.Parameter(torch.zeros(G, Hg))
+            self.v2 = nn.Parameter(torch.zeros(G, Hg))
+
+        self.beta1_logit = nn.Parameter(init_beta_logit((G, Hg), tau_min, tau_max))
+        self.beta2_logit = nn.Parameter(init_beta_logit((G, Hg), tau_min, tau_max))
+        self.betao_logit = nn.Parameter(init_beta_logit((G, Ho), 2.0, tau_readout_max))
+
+        # ── neuromodulation of layers 1 and 2: [:, 0] gamma (init 1), [:, 1] beta (init 0) ──
+        film_init = torch.zeros(M, 2, G, Hg)
+        film_init[:, 0] = 1.0
+        self.film1 = nn.Parameter(film_init.clone())
+        self.film2 = nn.Parameter(film_init.clone())
+
+        # ── per-gait readout bias current ────────────────────────
+        # Into `memo`, not added to y, so it fades in over the readout tau at a gait switch.
+        # Needed because under gamma_only nothing else has a gait-dependent constant, so
+        # gaits with different MEAN angles would have to buy it with spike rate.
+        self.readout_gait_bias = bool(readout_gait_bias)
+        if self.readout_gait_bias:
+            self.b_read_gait = nn.Parameter(torch.zeros(M, G, Ho))
+
+        # ── second-order synaptic filter: syn = alpha*syn + inj; mem = beta*mem + syn ──
+        # alpha logits always allocated (no gradient when synaptic="none").
+        self.alpha1_logit = nn.Parameter(init_beta_logit((G, Hg), tau_syn_min, tau_syn_max))
+        self.alpha2_logit = nn.Parameter(init_beta_logit((G, Hg), tau_syn_min, tau_syn_max))
+        self.alphao_logit = nn.Parameter(init_beta_logit((G, Ho), tau_syn_min, tau_syn_max))
+
+    # ── gait vector ────────────────────────────────────────────────
+    def gait_vector(self, gait):
+        """(B,) int index -> (B, max_gaits) one-hot; a float (B, max_gaits) passes as-is. An
+        index outside 0..max_gaits-1 gives an all-zero vector (no gait), not an error."""
+        if gait.dtype.is_floating_point:
+            if gait.dim() != 2 or gait.shape[1] != self.max_gaits:
+                raise ValueError(f"a float gait must be (B, max_gaits={self.max_gaits}), "
+                                 f"got {tuple(gait.shape)}")
+            return gait.to(self.w2.dtype)
+        # A comparison against arange rather than F.one_hot, which validates its input
+        # (a host sync, and a Dynamo graph break) on every call.
+        return (gait.long().unsqueeze(1) == self.gait_ids).to(self.w2.dtype)
+
+    @staticmethod
+    def _modulate(gv, table):
+        """gv @ table over the gait axis: (B, M) x (M, *rest) -> (B, *rest), in full fp32
+        (see the class docstring for why not a matmul)."""
+        return (gv.view(gv.shape[0], gv.shape[1], *([1] * (table.dim() - 1)))
+                * table).sum(dim=1)
+
+    # ── drive (timing-layer input) diagnostics and penalty ─────────
+    def drive_strength(self):
+        """(n_gaits, G, n_neurons) |s_gate|: the gain into each timing unit, per gait. A
+        fixed-threshold LIF sits between s_gate and u, so u gets binary spikes and the gain
+        itself is the penalized quantity. Shared by `drive_penalty` and the reporters, so
+        the penalized and reported numbers agree by construction.
+        """
+        return self.s_gate[:self.n_gaits].abs()
+
+    @torch.no_grad()
+    def drive_spikes_only(self, x_seq, gait_seq, mem_d=None):
+        """Replay just the timing layer: (L, B, G, n_neurons) binary spikes. "Channel c
+        delivers nothing to sub-network g" is exactly "unit (g, c) emitted zero spikes".
+        gait_seq is (L, B) indices or (L, B, max_gaits) vectors.
+        """
+        B = x_seq.shape[1]
+        if mem_d is None:
+            mem_d = torch.zeros(B, self.G, self.n_neurons,
+                                device=x_seq.device, dtype=x_seq.dtype)
+        out = []
+        for t in range(x_seq.shape[0]):
+            s_g = self._modulate(self.gait_vector(gait_seq[t]), self.s_gate)
+            mem_d = self.drive_decay * mem_d + x_seq[t].unsqueeze(1) * s_g
+            spk = (mem_d > self.thresh).to(x_seq.dtype)
+            mem_d = mem_d * (1.0 - spk)
+            out.append(spk)
+        return torch.stack(out)
+
+    def drive_penalty(self, kind="pr"):
+        """Sparsity pressure on the timing-layer gains, per (gait, sub-network) over its
+        n_neurons channels.
+
+        kind="pr" (default): participation ratio (sum d)^2 / sum d^2, the effective number
+            of channels (1 = one, n_neurons = all equal); what drive_spike_report calls
+            fanin. Scale-invariant, so shrinking every gain and compensating elsewhere
+            cannot lower it. Rich-get-richer (exactly-uniform is its unstable maximum,
+            broken by _S_GATE_INIT_SPREAD), so start the weight small.
+        kind="l1": mean |s_gate|. UNTESTED here. The escape is bounded, not closed: s_gate
+            can fall from 1.1 to ~0.25 (one late-burst spike) while u, gamma and v1 make
+            up the charge, though the dropped spikes lose within-burst timing and count.
+        """
+        d = self.drive_strength()
+        if kind == "l1":
+            return d.mean()
+        if kind != "pr":
+            raise ValueError(f"drive penalty kind must be pr|l1, got {kind!r}")
+        s1 = d.sum(dim=2)
+        s2 = d.pow(2).sum(dim=2).clamp(min=1e-12)
+        # Mean over (gait, sub-network), divided by n_neurons, so the weight needs no
+        # rescaling when n_gaits, G or n_cpg_neurons change.
+        return (s1.pow(2) / s2).mean() / float(self.n_neurons)
+
+    @torch.no_grad()
+    def clamp_bias_voltage(self):
+        """Project v1 / v2 into [-thresh, thresh - _V_EPS] after the optimizer step (v >=
+        thresh would give a non-positive threshold: a unit firing every step with no way
+        back). Not in `step()`, where a clamp would zero the gradient of an out-of-range
+        value and trap it; not on load, so a checkpoint reconstructs as it was.
+        """
+        if self.bias_mode != "voltage":
+            return
+        for p in (self.v1, self.v2):
+            p.data.clamp_(-self.thresh, self.thresh - _V_EPS)
+
+    def init_state(self, batch, device, dtype=torch.float32):
+        z = lambda w: torch.zeros(batch, self.G, w, device=device, dtype=dtype)
+        mem_t = torch.zeros(batch, self.n_neurons, device=device, dtype=dtype)
+        since = torch.zeros(batch, self.G, device=device, dtype=dtype)
+        return (mem_t, since, z(self.Hg), z(self.Hg), z(self.Ho),
+                z(self.Hg), z(self.Hg), z(self.Ho), z(self.n_neurons))
+
+    def step(self, x, gait, state):
+        """x : (B, n_neurons) CPG spikes this step
+        gait : (B,) int64 index, or (B, max_gaits) float gait vector
+        state: (mem_timing, since_upd, mem1, mem2, memo, syn1, syn2, syno, mem_drive)
+
+        Returns (y, state, aux), aux = (x,): the CPG spikes, the same aux contract as the
+        legacy class under cpg_lif.
+        """
+        (mem_t, since, mem1, mem2, memo,
+         syn1, syn2, syno, mem_d) = state
+        G, Hg = self.G, self.Hg
+        gv = self.gait_vector(gait)                              # (B, M), once per step
+
+        def integrate(mem, syn, cur, dec, alpha_logit, second_order):
+            # First order: straight into the membrane. Second order: via a decaying synaptic
+            # current (snnTorch ordering: mem integrates the NEW syn).
+            if not second_order:
+                return dec * mem + cur, syn
+            syn = torch.sigmoid(alpha_logit) * syn + cur
+            return dec * mem + syn, syn
+
+        def lif(mem, th_offset):
+            th = self.thresh - th_offset if self.bias_mode == "voltage" else self.thresh
+            spk = spike_fn(mem - th, self.slope)
+            if self.hidden_reset == "zero":
+                return spk, mem * (1.0 - spk)
+            return spk, mem - self.thresh * spk
+
+        syn_hidden  = self.synaptic in ("hidden", "all")
+        syn_readout = self.synaptic == "all"
+        gamma_beta  = self.film_mode == "gamma_beta"
+
+        # ---- timing layer: one fixed LIF per (sub-network, CPG channel) ----
+        s_g   = self._modulate(gv, self.s_gate)                  # (B, G, n_neurons)
+        mem_d = self.drive_decay * mem_d + x.unsqueeze(1) * s_g
+        spk_d = spike_fn(mem_d - self.thresh, self.slope)
+        mem_d = mem_d * (1.0 - spk_d)                            # zero reset, always
+
+        # ---- sub-net layer 1 ----
+        f1   = self._modulate(gv, self.film1)                    # (B, 2, G, Hg)
+        cur1 = torch.einsum("bgc,gch->bgh", spk_d, self.u)
+        if self.bias_mode == "current":
+            cur1 = cur1 + self.b1
+        # gamma always; beta only under gamma_beta (it is added every step: tonic drive).
+        cur1 = cur1 * f1[:, 0]
+        if gamma_beta:
+            cur1 = cur1 + f1[:, 1]
+        mem1, syn1 = integrate(mem1, syn1, cur1, torch.sigmoid(self.beta1_logit),
+                               self.alpha1_logit, syn_hidden)
+        spk1, mem1 = lif(mem1, getattr(self, "v1", 0.0))
+
+        # ---- sub-net layer 2: block diagonal ----
+        f2   = self._modulate(gv, self.film2)
+        cur2 = torch.einsum("bgh,ghk->bgk", spk1, self.w2)
+        if self.bias_mode == "current":
+            cur2 = cur2 + self.b2
+        cur2 = cur2 * f2[:, 0]
+        if gamma_beta:
+            cur2 = cur2 + f2[:, 1]
+        mem2, syn2 = integrate(mem2, syn2, cur2, torch.sigmoid(self.beta2_logit),
+                               self.alpha2_logit, syn_hidden)
+        spk2, mem2 = lif(mem2, getattr(self, "v2", 0.0))
+
+        # ---- block-diagonal analog readout ----
+        curo = torch.einsum("bgh,ghk->bgk", spk2, self.w_read)
+        if self.bias_mode == "current":
+            curo = curo + self.b_read
+        if self.readout_gait_bias:
+            curo = curo + self._modulate(gv, self.b_read_gait)  # (B, G, Ho)
+        memo, syno = integrate(memo, syno, curo, torch.sigmoid(self.betao_logit),
+                               self.alphao_logit, syn_readout)
+
+        y_grp = torch.einsum("bgh,ghc->bgc", memo, self.w_out) + self.b_out
+        y     = y_grp.flatten(1).index_select(1, self.out_perm)
+        return (y, (mem_t, since, mem1, mem2, memo,
+                    syn1, syn2, syno, mem_d),
+                (x,))
+
+    def forward(self, x_seq, gait_seq, state=None, return_aux=False):
+        """x_seq (L, B, n_neurons); gait_seq (L, B) indices or (L, B, max_gaits) vectors.
+        Returns (y_seq, state), plus (aux_seq,) when return_aux=True.
+        """
+        B = x_seq.shape[1]
+        if state is None:
+            state = self.init_state(B, x_seq.device, x_seq.dtype)
+        ys, at = [], []
+        for t in range(x_seq.shape[0]):
+            y, state, aux = self.step(x_seq[t], gait_seq[t], state)
+            ys.append(y)
+            if return_aux:
+                at.append(aux[0])
+        if return_aux:
+            return torch.stack(ys), state, (torch.stack(at),)
+        return torch.stack(ys), state
+
+    @torch.no_grad()
+    def timing_only(self, x_seq, gait_seq, mem_t=None):
+        """The CPG train, unchanged: there is no learned CPG->timing router to replay (the
+        timing layer's own spikes come from `drive_spikes_only`). Kept so timing_report and
+        measure_rates work, as under the legacy class's cpg_lif.
+        """
+        return x_seq
+
+    def param_breakdown(self):
+        """Grouped parameter counts, for the startup print."""
+        n = lambda *ps: int(sum(p.numel() for p in ps if p is not None))
+        g = lambda name: getattr(self, name, None)
+        return {
+            "timing":   n(self.s_gate),
+            "sub_l1":   n(self.u, self.beta1_logit, self.alpha1_logit, g("b1"), g("v1")),
+            "sub_l2":   n(self.w2, self.beta2_logit, self.alpha2_logit, g("b2"), g("v2")),
+            "readout":  n(self.w_read, self.w_out, self.b_out, self.betao_logit,
+                          self.alphao_logit, g("b_read"), g("b_read_gait")),
+            "sub_film": n(self.film1, self.film2),
+        }
+
+
 class SingleStepONNX(nn.Module):
     """Flat-signature wrapper so the exported graph is one timestep with
     explicit state in/out — the robot calls this once per CPG step."""
@@ -987,7 +1401,7 @@ class SingleStepONNX(nn.Module):
 
 class SingleStepONNXTiming(nn.Module):
     """
-    As SingleStepONNX but for TimingGroupedSNN's 9-tensor state.
+    As SingleStepONNX but for TimingGroupedSNN_Legacy's 9-tensor state.
 
     Written as an explicit signature rather than *state: torch.onnx.export
     traces varargs unreliably, and the input names have to line up

@@ -392,7 +392,7 @@ def predict_and_membranes(model, spikes, gait_idx, device, warm, tgt_range,
         # Capped: a state snapshot is ~12 KB, so a long window would cost hundreds of MB for traces the
         # membrane plot never reads.
         if keep_membranes and warm <= t < warm + max_mem_steps:
-            # state: 9 tensors for timing_grouped (see TimingGroupedSNN), (mem1, mem2, memo) for dense.
+            # state: 9 tensors for both grouped archs (see NeuromodGroupedSNN), (mem1, mem2, memo) for dense.
             mems.append([s[0].cpu().numpy().copy() for s in state])
 
     pred = np.stack(preds)[warm:] * scale + shift

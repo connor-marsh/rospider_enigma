@@ -1,5 +1,5 @@
 """
-Shared utilities: the project folder, output routing (outputs/<run>/<category>/...), run-config lookups (cfg_get), JSON helpers, git info and joint names.
+Shared utilities: the project folder, output routing (outputs/<run>/<category>/...), run-config lookups (cfg_get), the grouped-arch test (is_grouped), JSON helpers, git info and joint names.
 """
 
 import math
@@ -146,3 +146,13 @@ def cfg_get(cfg, key, default=None):
         if isinstance(src, dict) and src.get(key) is not None:
             return src[key]
     return default
+
+
+# Architectures built from disconnected per-group sub-networks (everything except dense).
+# Code that used to test `arch == "timing_grouped"` tests this, so the current
+# neuromod_grouped and the legacy timing_grouped take the same grouped-model paths.
+GROUPED_ARCHS = ("neuromod_grouped", "timing_grouped")
+
+
+def is_grouped(arch):
+    return arch in GROUPED_ARCHS

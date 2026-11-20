@@ -15,10 +15,11 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .common import cfg_get, git_info, in_path, json_safe, out_path
+from .common import cfg_get, git_info, in_path, is_grouped, json_safe, out_path
 from .cpg import CPG_FROM_FB_WEIGHT, cpg_weight_matrix
 from .data import N_JOINTS, N_LEGS, build_group_cols
-from .model import DenseSNN, SingleStepONNX, SingleStepONNXTiming, TimingGroupedSNN
+from .model import (DenseSNN, NeuromodGroupedSNN, SingleStepONNX, SingleStepONNXTiming,
+                    TimingGroupedSNN_Legacy)
 
 
 def build_model_from_cfg(cfg, device):
@@ -45,7 +46,29 @@ def build_model_from_cfg(cfg, device):
         slope     = float(cfg_get(cfg, "slope", 25.0)),
     )
 
-    if arch == "timing_grouped":
+    if arch == "neuromod_grouped":
+        # Every key below has been recorded since this arch existed, so the fallbacks are only
+        # the class defaults at its creation. tau_drive has none: a config without it is broken.
+        cfg_leg_cols = cfg_get(cfg, "leg_cols")
+        gc_kwargs = {"n_joints": common["n_joints"]}
+        if cfg_leg_cols is not None:
+            gc_kwargs["leg_cols"] = cfg_leg_cols
+        group_cols = cfg_get(cfg, "group_cols") or build_group_cols(N_LEGS, **gc_kwargs)
+        model = NeuromodGroupedSNN(
+            hidden_per_group  = int(cfg_get(cfg, "hidden", 128)),
+            group_cols        = group_cols,
+            readout_hidden    = int(cfg_get(cfg, "readout_hidden", 32)),
+            tau_readout_max   = float(cfg_get(cfg, "tau_readout_max", 40.0)),
+            film_mode         = str(cfg_get(cfg, "film_mode", "gamma_only")),
+            hidden_reset      = str(cfg_get(cfg, "hidden_reset", "zero")),
+            bias_mode         = str(cfg_get(cfg, "bias_mode", "voltage")),
+            readout_gait_bias = bool(cfg_get(cfg, "readout_gait_bias", 1)),
+            synaptic          = str(cfg_get(cfg, "synaptic", "none")),
+            tau_syn_min       = float(cfg_get(cfg, "tau_syn_min", 2.0)),
+            tau_syn_max       = float(cfg_get(cfg, "tau_syn_max", 20.0)),
+            tau_drive         = cfg_get(cfg, "tau_drive"),
+            **common)
+    elif arch == "timing_grouped":
         n_timing = int(cfg_get(cfg, "n_timing", N_LEGS))
         cfg_leg_cols = cfg_get(cfg, "leg_cols")
         gc_kwargs = {"n_joints": common["n_joints"]}
@@ -60,7 +83,7 @@ def build_model_from_cfg(cfg, device):
         # strict=False report flags it). Fallbacks are what was TRUE before each option existed, not
         # today's defaults: readout_hidden = hidden (Ho == Hg), tau_readout_max = 40.0, timing_slope = slope.
         _hidden = int(cfg_get(cfg, "hidden", 256))
-        model = TimingGroupedSNN(
+        model = TimingGroupedSNN_Legacy(
             hidden_per_group = _hidden,
             n_timing         = n_timing,
             group_cols       = group_cols,
@@ -183,9 +206,9 @@ def build_run_config(*, args, model, device, out_dir,
     """
     cfg = {
         # ── identity ──────────────────────────────────────────────
-        "model":            ("cpg_lif_timing_grouped"
-                             if args.arch == "timing_grouped"
-                             else "cpg_lif_dense_stateful"),
+        "model":            {"neuromod_grouped": "cpg_lif_neuromod_grouped",
+                             "timing_grouped":   "cpg_lif_timing_grouped"}.get(
+                                 args.arch, "cpg_lif_dense_stateful"),
         "arch":             args.arch,
         "config_version":   3,
         # "training" until record_training_outcome runs, then "complete" / "dry_run".
@@ -194,9 +217,9 @@ def build_run_config(*, args, model, device, out_dir,
                                 timespec="seconds"),
 
         # ── deployment-critical: inference.py reads these by name at the top level; do not move
-        # or rename them. NOTE: for timing_grouped, `hidden` is PER GROUP. ─────────────
+        # or rename them. NOTE: for the grouped archs, `hidden` is PER GROUP. ──────────
         "hidden":           args.hidden,
-        "hidden_is_per_group": args.arch == "timing_grouped",
+        "hidden_is_per_group": is_grouped(args.arch),
         "max_gaits":        int(args.max_gaits),
         "n_gaits":          len(gait_tables),
         "n_legs":           int(n_legs),
@@ -204,18 +227,18 @@ def build_run_config(*, args, model, device, out_dir,
         "n_cpg_neurons":    int(args.n_cpg_neurons),
         "fake_cpg":         bool(args.fake_cpg),
         "n_timing":         (int(args.n_timing)
-                             if args.arch == "timing_grouped" else None),
+                             if is_grouped(args.arch) else None),
         "readout_hidden":   (int(args.readout_hidden)
-                             if args.arch == "timing_grouped" else None),
+                             if is_grouped(args.arch) else None),
         "group_cols":       ([list(g) for g in group_cols]
                              if group_cols is not None else None),
         # Structure is recorded three ways: the two shape NAMES (deployment contract), timing_map (what
         # was actually wired; build_model_from_cfg reads it, so a hand-edited name cannot change the
         # architecture) and timing_cols/group_cols (what each unit owns).
         "timing_shape":     (str(args.timing_shape)
-                             if args.arch == "timing_grouped" else None),
+                             if is_grouped(args.arch) else None),
         "decoder_shape":    (str(args.decoder_shape)
-                             if args.arch == "timing_grouped" else None),
+                             if is_grouped(args.arch) else None),
         "timing_cols":      ([list(t) for t in timing_cols]
                              if timing_cols is not None else None),
         "timing_map":       ([list(m) for m in timing_map]
@@ -281,35 +304,37 @@ def build_run_config(*, args, model, device, out_dir,
             "class":            type(model).__name__,
             "arch":             args.arch,
             "fully_connected":  args.arch == "dense",
-            "leg_grouped":      args.arch == "timing_grouped",
+            "leg_grouped":      is_grouped(args.arch),
             "cross_talk":       False,
-            "timing_layer":     (args.arch == "timing_grouped"),
-            "input_routing":    (args.arch == "timing_grouped"),
-            "input_routing_kind": ("per-gait learned w_in_gait embedding"
-                                   if args.arch == "timing_grouped" else None),
+            "timing_layer":     (is_grouped(args.arch)),
+            "input_routing":    (is_grouped(args.arch)),
+            "input_routing_kind": {"neuromod_grouped": "per-gait s_gate gain on fixed drive LIFs, "
+                                                       "selected by gait vector x weight matrix",
+                                   "timing_grouped": "per-gait learned w_in_gait embedding"
+                                   }.get(args.arch),
             "n_params":         int(n_par),
             "param_breakdown":  (model.param_breakdown()
                                  if hasattr(model, "param_breakdown") else None),
             "recurrent":        False,
             "n_cpg_neurons":    int(args.n_cpg_neurons),
             "n_timing":         (int(args.n_timing)
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "n_decoders":       (len(group_cols)
                                  if group_cols is not None else None),
             "timing_shape":     (str(args.timing_shape)
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "decoder_shape":    (str(args.decoder_shape)
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "timing_map":       ([list(m) for m in timing_map]
                                  if timing_map is not None else None),
             "hidden_per_group": (int(args.hidden)
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "tau_min":          float(args.tau_min),
             "tau_max":          float(args.tau_max),
             "tau_timing_min":   (float(args.tau_timing_min)
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "tau_timing_max":   (float(args.tau_timing_max)
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             # These six apply to BOTH arches, so are recorded unconditionally (a None would make
             # build_model_from_cfg rebuild a dense checkpoint as something it never was).
             "sub_ln":           str(args.sub_ln),
@@ -317,26 +342,26 @@ def build_run_config(*, args, model, device, out_dir,
             "readout_hidden":   int(args.readout_hidden),
             "tau_readout_max":  float(args.tau_readout_max),
             "timing_reset":     (args.timing_reset
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "freeze_blocks":    (args.freeze_blocks or None),
             "bias_mode":        str(args.bias_mode),
             "gate_mode":        (args.gate_mode
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "spike_objective":  (spike_obj.describe()
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "min_count_floor":  float(args.min_count_floor),
             "min_count_floor_weight": float(args.min_count_floor_weight),
             "sub_film":         str(args.sub_film),
             "film_mode":        str(args.film_mode),
             "readout_gait_bias": (bool(args.readout_gait_bias)
-                                  if args.arch == "timing_grouped" else None),
+                                  if is_grouped(args.arch) else None),
             "synaptic":         (str(args.synaptic)
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "tau_drive":        (float(getattr(model, "tau_drive", 0.0))
                                  if getattr(model, "drive_lif", False)
                                  else None),
             "drive_source":     (str(args.drive_source)
-                                 if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
             "drive_lambda":     float(args.drive_lambda),
             "drive_penalty":    str(args.drive_penalty),
             "tau_syn_min":      float(args.tau_syn_min),
@@ -346,10 +371,11 @@ def build_run_config(*, args, model, device, out_dir,
 
 
             "timing_slope":     (float(args.timing_slope)
-                                 if args.arch == "timing_grouped" else None),
-            "input_conditioning": ("free per-gait CPG->timing weight matrix "
-                                   "(w_in_gait embedding)"
-                                   if args.arch == "timing_grouped" else None),
+                                 if is_grouped(args.arch) else None),
+            "input_conditioning": {"neuromod_grouped": "neuromodulation: gait vector x weight "
+                                                       "matrices (s_gate, FiLM gamma/beta, "
+                                                       "readout bias); no embeddings",
+                                   "timing_grouped": "nn.Embedding lookup tables"}.get(args.arch),
             "slope":            float(args.slope),
             "thresh":           1.0,
             "surrogate":        "fast-sigmoid straight-through "

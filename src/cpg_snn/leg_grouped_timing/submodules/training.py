@@ -444,7 +444,7 @@ class CPGMatchSpikeObjective(SpikeObjective):
 class MinCountSpikeObjective(SpikeObjective):
     """Spend as few spikes as possible: a flat cost per spike beyond a free allowance,
     with the TASK loss deciding where the rest are worth spending. Needs the output to
-    depend on the spike train alone (natural or explicit gating; see TimingGroupedSNN).
+    depend on the spike train alone (natural or explicit gating; see TimingGroupedSNN_Legacy).
     Then the cheapest solution places spikes densely where the target changes fast and
     sparsely where it creeps: an adaptive sampling clock derived from the data.
 
@@ -612,7 +612,7 @@ def apply_reset(state, reset_mask):
     """Zero the state of any stream that was rewound. `reset_mask` is (B,); it is reshaped
     to match each state tensor's own rank, not a hardcoded one: a wrong rank broadcasts
     instead of failing (a (B,1,1) mask on (B,H) state silently gives (B,B,H)), and
-    TimingGroupedSNN's state mixes ranks (mem_timing is (B, n_timing); mem1/mem2/memo are
+    the grouped models' state mixes ranks (mem_timing is (B, n_timing); mem1/mem2/memo are
     (B, G, Hg)).
     """
     if reset_mask.sum() == 0:

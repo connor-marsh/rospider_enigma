@@ -10,15 +10,20 @@ log-uniformly over [tau_min, tau_max], forming a temporal basis over "time since
 last burst". Training is truncated BPTT over contiguous chunks with state carried
 (detached) across chunk boundaries, like deployment.
 
+--arch neuromod_grouped  (default) CPG -> timing layer (one fixed-threshold LIF per
+                       sub-network and CPG channel, with a per-gait input gain) -> G
+                       disconnected sub-networks, each two spiking layers plus a
+                       block-diagonal analog readout; group g writes only its own
+                       gait-table columns. The gait is a vector multiplied into weight
+                       matrices (gains and FiLM on both layers: neuromodulation), so a
+                       mix of gaits is a valid input. See the NeuromodGroupedSNN
+                       docstring and --help.
+--arch timing_grouped  LEGACY, the same structure with nn.Embedding gait tables;
+                       --drive_source picks the drive: timing (learned timing LIF
+                       layer, per-gait CPG->timing weights), cpg (per-gait gain on each
+                       CPG channel) or cpg_lif (what neuromod_grouped is). See the
+                       TimingGroupedSNN_Legacy docstring.
 --arch dense           one fully connected network; the ablation baseline.
---arch timing_grouped  CPG -> (timing layer | direct CPG drive) -> G disconnected
-                       sub-networks, each two spiking layers plus a block-diagonal
-                       analog readout; group g writes only its own gait-table
-                       columns. --drive_source picks the drive: timing (learned
-                       timing LIF layer, per-gait CPG->timing weights), cpg
-                       (per-gait gain on each CPG channel) or cpg_lif (the same
-                       gains through a fixed-threshold LIF). See the
-                       TimingGroupedSNN docstring and --help.
 
 CPG size is an argument: --n_cpg_neurons selects a coupling matrix from
 CPG_W_BY_N and sizes the SNN input; nothing downstream assumes a particular N.
@@ -32,8 +37,9 @@ inference.py's concern; the gait-table column order is fixed.
 Usage
     python train.py --epochs 300 --hidden 256
     python train.py --dry_run                         # data + plots, no training
-    python train.py --arch timing_grouped --hidden 128
-    python train.py --n_cpg_neurons 18 --drive_source cpg_lif --drive_lambda 1e-3
+    python train.py --hidden 128
+    python train.py --n_cpg_neurons 18 --drive_lambda 1e-3
+    python train.py --arch timing_grouped --drive_source timing     # legacy
 
 The steps live in submodules/train_pipeline.py; see FILES.md for where everything else lives.
 """

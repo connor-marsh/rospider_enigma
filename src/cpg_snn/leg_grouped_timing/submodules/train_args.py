@@ -57,11 +57,19 @@ def build_parser():
                          "LEG_COLS / HEXAPOD_LEG_COLS).")
 
     # architecture
-    ap.add_argument("--arch", type=str, default="timing_grouped",
-                    choices=["dense", "timing_grouped"],
-                    help="dense: one fully connected network (the ablation baseline). "
-                         "timing_grouped: CPG -> timing layer or direct CPG drive -> "
-                         "disconnected sub-networks.")
+    ap.add_argument("--arch", type=str, default="neuromod_grouped",
+                    choices=["dense", "neuromod_grouped", "timing_grouped"],
+                    help="neuromod_grouped (default): CPG -> timing layer of fixed drive "
+                         "LIFs -> disconnected sub-networks, the gait entering only as a "
+                         "vector times weight matrices (neuromodulation; no lookup "
+                         "tables). It is timing_grouped under --drive_source cpg_lif, "
+                         "--gate_mode none, --sub_film both, --sub_ln none, so every note "
+                         "below about cpg_lif applies to it, and those four options must "
+                         "stay at the values it requires. timing_grouped: the LEGACY "
+                         "embedding-table model (TimingGroupedSNN_Legacy), kept to load "
+                         "and retrain old runs. dense: one fully connected network (the "
+                         "ablation baseline). In the help below, [grouped] means both "
+                         "grouped archs and [timing_grouped] the legacy one only.")
     ap.add_argument("--timing_shape", type=str, default="per_joint",
                     choices=list(STRUCTURE_SHAPES),
                     help="[timing_grouped] Timing layer structure: per_leg = one LIF "
@@ -69,20 +77,20 @@ def build_parser():
                          "--n_cpg_neurons. Ignored under cpg / cpg_lif.")
     ap.add_argument("--decoder_shape", type=str, default=None,
                     choices=list(STRUCTURE_SHAPES),
-                    help="[timing_grouped] Sub-network structure: per_leg (one per "
+                    help="[grouped] Sub-network structure: per_leg (one per "
                          "leg, emitting its columns) or per_joint (one per column); "
                          "None = match --timing_shape. Together they fix the fan-in K: "
                          "a sub-network is fed by every timing unit whose columns "
                          "overlap its own (per_joint timing + per_leg decoders gives "
                          "K=3).")
     ap.add_argument("--readout_hidden", type=int, default=32,
-                    help="[timing_grouped] Width of the analog readout membrane per "
+                    help="[grouped] Width of the analog readout membrane per "
                          "group. Not the output width: each unit has its own tau, so "
                          "the width is the temporal basis available to synthesiize the "
                          "waveform (a full Hg-wide w_read was 40%% of the model). "
                          "Sweep 3/8/32/128 to find where it binds.")
     ap.add_argument("--tau_readout_max", type=float, default=None,
-                    help="[timing_grouped] Tau init ceiling for the readout membrane; "
+                    help="[grouped] Tau init ceiling for the readout membrane; "
                          "None = period/(2*pi), the corner frequency at the gait "
                          "fundamental. Much shorter than --tau_max on purpose: memo "
                          "RENDERS the current angle (local) rather than remembering "
@@ -99,11 +107,11 @@ def build_parser():
                          "reads the same at any period).")
     ap.add_argument("--hidden_reset", type=str, default="zero",
                         choices=["zero", "subtract"],
-                        help="[timing_grouped] Hidden-layer reset. 'zero' (default) "
+                        help="[grouped] Hidden-layer reset. 'zero' (default) "
                              "matches the CPG and caps each unit at one spike per timing "
                              "spike; with --bias_mode voltage and --film_mode gamma_only "
                              "it makes the sub-networks FULLY naturally gated (see "
-                             "TimingGroupedSNN). 'subtract' turns injection magnitude into "
+                             "NeuromodGroupedSNN). 'subtract' turns injection magnitude into "
                              "a spike count and measured slightly better RMSE, but leaves "
                              "the loss partly insensitive to when timing spikes land, "
                              "which makes alignment seed-dependent.")
@@ -181,14 +189,14 @@ def build_parser():
                          "downstream. The final epoch is saved only if a multiple of "
                          "N.")
     ap.add_argument("--lambda_hold", type=int, default=None,
-                    help="[timing_grouped] Epochs at the start with every sparsity "
+                    help="[grouped] Epochs at the start with every sparsity "
                          "penalty at EXACTLY zero, before --lambda_warmup's ramp: with "
                          "the s_gate init spread the PR penalty has a gradient from "
                          "step 1, which would amplify init noise while the task is "
                          "still finding which channels matter. 0 = ramp from epoch 1. "
                          "Default (unset): --epochs // 6.")
     ap.add_argument("--lambda_warmup", type=int, default=None,
-                    help="[timing_grouped] Epochs of linear ramp from 0 to full "
+                    help="[grouped] Epochs of linear ramp from 0 to full "
                          "strength, after --lambda_hold, for EVERY sparsity penalty "
                          "(--spike_stats_lambda and --drive_lambda). Both can lock in "
                          "structure before the task has said what it needs: PR is "
@@ -211,20 +219,20 @@ def build_parser():
                          "alone. Ignored under cpg / cpg_lif.")
     ap.add_argument("--bias_mode", type=str, default="voltage",
                     choices=["current", "voltage", "none"],
-                    help="[timing_grouped] Neuron excitability: 'current' = additive "
+                    help="[grouped] Neuron excitability: 'current' = additive "
                          "input current; 'voltage' (default) = per-unit offset to the "
                          "spiking threshold, with no bias current in the spiking path; "
                          "'none'. Equivalent for an ungated layer with subtractive "
                          "reset; otherwise voltage is preferable since a threshold "
                          "never touches the membrane (so a silent sub-network provably "
                          "cannot spike) and stays out of the per-spike injection. See "
-                         "BIAS MODES in TimingGroupedSNN.")
+                         "BIAS MODES in TimingGroupedSNN_Legacy.")
     ap.add_argument("--gate_mode", type=str, default="none",
                     choices=["none", "decay"],
                     help="[timing_grouped] 'none' (default): no explicit gate; with "
                          "--bias_mode voltage the sub-networks only get current on a "
                          "timing spike anyway (see NATURAL GATING in "
-                         "TimingGroupedSNN). 'decay': input and sub-net spikes "
+                         "TimingGroupedSNN_Legacy). 'decay': input and sub-net spikes "
                          "explicitly gated (membranes still leak), for A/B. The "
                          "forward pass equals 'none' under the natural-gating "
                          "defaults, but the gradient differs: the gate is spk_t, so it "
@@ -253,7 +261,7 @@ def build_parser():
                          "insensitive to timing-spike phase. The beta half is "
                          "allocated either way (checkpoint shapes unchanged).")
     ap.add_argument("--readout_gait_bias", type=int, default=1,
-                    help="[timing_grouped] 1 = a learned per-gait constant CURRENT "
+                    help="[grouped] 1 = a learned per-gait constant CURRENT "
                          "into the readout membrane. Nothing else in the sub-networks "
                          "has a gait-dependent DC under --film_mode gamma_only, so "
                          "gaits differing in MEAN angle would otherwise buy the offset "
@@ -280,7 +288,7 @@ def build_parser():
                          "alone, reporters print exact spike counts instead of "
                          "fanin90, and a low gain restores sub-burst placement.")
     ap.add_argument("--drive_lambda", type=float, default=0.0,
-                    help="[--drive_source cpg / cpg_lif] Weight on the drive sparsity "
+                    help="[neuromod_grouped, or --drive_source cpg / cpg_lif] Weight on the drive sparsity "
                          "term (--drive_penalty), on the --lambda_hold / "
                          "--lambda_warmup schedule. Because CPG channels are "
                          "phase-localiized, concentrating a sub-network's drive is a "
@@ -290,7 +298,7 @@ def build_parser():
                          "--drive_l1.)")
     ap.add_argument("--drive_penalty", type=str, default="pr",
                     choices=["pr", "l1"],
-                    help="[--drive_source cpg / cpg_lif] Sparsity term. 'pr' "
+                    help="[neuromod_grouped, or --drive_source cpg / cpg_lif] Sparsity term. 'pr' "
                          "(default): participation ratio, the effective number of "
                          "channels per sub-network (what drive_report prints as "
                          "fanin); scale-invariant. 'l1': mean of the drive. Under cpg "
@@ -322,11 +330,13 @@ def build_parser():
                          "= period/16 (a short window: the filter smooths the "
                          "injection, it is not the memory). A guess worth sweeping; "
                          "taus stay learnable.")
-    ap.add_argument("--sub_ln", type=str, default="l2",
+    ap.add_argument("--sub_ln", type=str, default=None,
                     choices=["none", "l1", "l2", "both"],
-                    help="[timing_grouped] Which sub-network layers get LayerNorm (no "
-                         "affine; FiLM supplies it); never the timing layer. Default "
-                         "l2, not both: layer 1's only input is one binary channel, so "
+                    help="[timing_grouped, dense] Which sub-network layers get LayerNorm. "
+                         "None (default) resolves to l2 for timing_grouped and dense (their "
+                         "old default) and none for neuromod_grouped, which has no "
+                         "LayerNorm and accepts only none. No affine (FiLM supplies "
+                         "it); never the timing layer. l2 rather than both: layer 1's only input is one binary channel, so "
                          "its pre-activation has two possible values and LN would "
                          "normaliize the amplitude away, leaving FiLM gamma to restore "
                          "it.")
@@ -336,7 +346,9 @@ def build_parser():
                          "GROUP for timing_grouped (w2/w_read are (G, H, H)); at G=4, "
                          "hidden=128 is near dense hidden=256's parameter count.")
     ap.add_argument("--max_gaits",  type=int,   default=8,
-                    help="Rows allocated in the FiLM embedding tables (only the first "
+                    help="Rows allocated in every gait-indexed table (embeddings under "
+                         "timing_grouped, gait weight matrices under neuromod_grouped, "
+                         "where it is also the gait vector's length; only the first "
                          "n_gaits are used), so parameter shapes do not depend on the "
                          "gait count and checkpoints transfer between runs with "
                          "different numbers of gaits. Changing it does NOT; unused "
@@ -398,7 +410,7 @@ def build_parser():
     ap.add_argument("--seed",      type=int, default=42)
     ap.add_argument("--log_every", type=int, default=1)
     ap.add_argument("--timing_log_every", type=int, default=10,
-                    help="[timing_grouped] Epoch cadence for the timing-layer "
+                    help="[grouped] Epoch cadence for the timing-layer "
                          "firing report. Slower than --log_every because it "
                          "prints one line per gait; the compute is "
                          "negligible (timing units only, batch 1).")

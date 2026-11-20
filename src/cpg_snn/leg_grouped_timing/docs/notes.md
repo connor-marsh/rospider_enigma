@@ -61,6 +61,43 @@ No FiLM on the timing layer: with a free per-gait `W_g`, `gamma_g*(xW_g+b)+beta_
 x(W_g gamma_g)+(gamma_g b+beta_g)` (verified numerically to 1e-16), so gamma is
 absorbable; the per-gait bias is not, so the embedding supplies it. [code]
 
+### Neuromodulated gait input: `--arch neuromod_grouped` [session]
+Your PI objected to `nn.Embedding`: a lookup table does not fit a neuromorphic design and
+may not map onto Loihi. `NeuromodGroupedSNN` replaces every embedding with the same linear
+map of one gait vector `gv` (B, max_gaits) per step: a one-hot from an index, or any float
+vector as-is, so a mix of gaits needs no other code path. `gv @ Q` for a one-hot is exactly
+the row an embedding selects; the change is representation, not function.
+- **What it is.** The legacy model under `drive_source cpg_lif`, `gate_mode none`,
+  `sub_film both`, `sub_ln none`. The drive LIFs (one per sub-network and CPG channel) are
+  called the **timing layer** here. Gait matrices: `s_gate` (M, G, n_cpg) timing-layer gain,
+  `film1`/`film2` (M, 2, G, Hg) gamma/beta on both layers, `b_read_gait` (M, G, Ho). Gamma and
+  `s_gate` scale activations (the neuromodulation framing); beta and the readout bias are
+  plain additive inputs.
+- **Removed:** the learned CPG->timing router (`drive_source timing`), plain `cpg`, explicit
+  gating, partial FiLM (`sub_film`), LayerNorm (no longer needed in your tests [your runs]).
+  **Kept:** `bias_mode`, `hidden_reset`, `film_mode` (the beta half is always allocated, so
+  the mode never changes shapes), `synaptic`, `readout_gait_bias`, `max_gaits` rows.
+- **The 9-tensor state is unchanged** (names and order), for a planned inference shortcut
+  that may use `mem_timing`/`since_upd`; both pass through as zeros. Naming wrinkle: the
+  timing layer's membranes are in `mem_drive`, while `mem_timing` is the unused legacy slot.
+- **Gait product as broadcast-multiply-and-sum, not a matmul**: with matmul precision
+  "high", a CUDA matmul may run in TF32 and round every selected gain; elementwise ops stay
+  fp32, so a one-hot selection is bit-exact. One-hot by comparison with `arange` (F.one_hot
+  validates its input each call: a host sync and a graph break); an index outside
+  0..max_gaits-1 gives an all-zero vector, not an error.
+- **Compatibility:** `--arch` picks the class, so old configs (`arch: timing_grouped`)
+  rebuild as `TimingGroupedSNN_Legacy` with no new config key; legacy runs still train with
+  `--arch timing_grouped`. `--arch` now defaults to `neuromod_grouped`. `--sub_ln` defaults to
+  None: `l2` for the legacy and dense archs (their old default), `none` for the new one. An
+  explicit conflicting value of the four fixed options exits with an error.
+- **Not yet verified:** written in a sandbox without torch, so never run. The check: load a
+  legacy cpg_lif checkpoint's tensors into the new class (pure reshapes of `s_gate`, `film*`,
+  `b_read_gait`; drop `ln*`) and compare outputs and gradients.
+- **Open:** mixed gait vectors are only meaningful if training makes them so (one-hot-only
+  training gives no guarantee intermediate mixes give intermediate gaits). Multiplicative
+  gain is not a plain additive synapse, so how gamma and `s_gate` map onto Loihi (e.g. a
+  per-neuron gain or threshold set by the gait signal) is still to check.
+
 ---
 
 ## 2. Bias modes, natural gating, and what the event gate does to gradients

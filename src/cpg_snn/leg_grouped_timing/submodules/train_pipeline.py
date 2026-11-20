@@ -14,19 +14,41 @@ import numpy as np
 import torch
 
 from .analysis import drive_report, drive_spike_report, timing_report
-from .common import PROJECT_DIR, in_path, outputs_path
+from .common import PROJECT_DIR, in_path, is_grouped, outputs_path
 from .cpg import CPG_PARAMS, analyse_cpg, cpg_spike_stats, cycle_phase, run_cpg
 from .data import (
     GAIT_FILES_BY_N, build_partition, build_targets, build_timing_map,
     default_leg_layout, load_gait_tables, upsample_gait_tables,
 )
-from .model import DenseSNN, TimingGroupedSNN, _TAU_DRIVE_BURSTS, grad_blocks
+from .model import (DenseSNN, NeuromodGroupedSNN, TimingGroupedSNN_Legacy, _TAU_DRIVE_BURSTS,
+                    grad_blocks)
 from .plotting import plot_cpg_raster, plot_training_curves
 from .run_io import build_run_config, export_onnx, record_training_outcome, write_run_config
 from .training import (
     StreamSampler, _BAND_FRAC_MIN_COUNT, _BAND_FRAC_PLAIN, _SAT_FRAC,
     calibrate_gains, make_gait_weights, make_spike_objective, run_training,
 )
+
+
+def _resolve_arch_args(args):
+    """Settle the options whose meaning depends on --arch, in args itself so the config records
+    what ran. neuromod_grouped IS timing_grouped under drive_source cpg_lif, gate_mode none,
+    sub_film both and sub_ln none, so those four must be at those values; an explicit other value
+    is an error, not silently overridden. sub_ln defaults to None so neuromod_grouped can tell "not
+    given" from a request for LayerNorm; the other archs get their old default, l2.
+    """
+    if args.arch == "neuromod_grouped":
+        required = {"drive_source": "cpg_lif", "gate_mode": "none", "sub_film": "both"}
+        bad = [f"--{k} {getattr(args, k)} (needs {v})" for k, v in required.items()
+               if getattr(args, k) != v]
+        if args.sub_ln not in (None, "none"):
+            bad.append(f"--sub_ln {args.sub_ln} (needs none: this arch has no LayerNorm)")
+        if bad:
+            raise SystemExit("--arch neuromod_grouped fixes these options; drop them or use "
+                             "--arch timing_grouped: " + ", ".join(bad))
+        args.sub_ln = "none"
+    elif args.sub_ln is None:
+        args.sub_ln = "l2"
 
 
 def setup(args, run):
@@ -40,6 +62,7 @@ def setup(args, run):
     out_dir = outputs_path(this_file_dir, args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     print(f"Device : {device}\nOutput : {out_dir.resolve()}")
     print(f"Arch   : {args.arch}\n")
+    _resolve_arch_args(args)
     # Unset (None) penalty schedule -> fractions of --epochs. Resolved in args itself, before the
     # config is written, so the config records the numbers actually used (and every reader of
     # args.lambda_hold / lambda_warmup sees an int).
@@ -107,7 +130,7 @@ def load_gaits(args, run):
     print(f"      gait layout: n_legs={n_legs}  n_joints={n_joints}  "
           f"source={layout_src}  leg_cols={leg_cols}")
 
-    if args.arch == "timing_grouped":
+    if is_grouped(args.arch):
         # None means "same as the timing layer" (one decoder per timing unit, K=1). Resolved onto args
         # itself so the config records the shape that ran, not a null.
         if args.decoder_shape is None:
@@ -291,8 +314,24 @@ def build_model(args, run):
 
     # ── 5. Model + training ─────────────────────────────────────
     print("\n[5/6] Model ...")
-    if args.arch == "timing_grouped":
-        model = TimingGroupedSNN(
+    # Fixed, derived: bursts are back-to-back, so period/n_cpg is one burst width (see _TAU_DRIVE_BURSTS).
+    tau_drive = _TAU_DRIVE_BURSTS * float(period) / float(args.n_cpg_neurons)
+    if args.arch == "neuromod_grouped":
+        model = NeuromodGroupedSNN(
+            hidden_per_group=args.hidden, n_gaits=len(gait_tables),
+            max_gaits=args.max_gaits, n_neurons=args.n_cpg_neurons,
+            group_cols=group_cols, n_joints=n_joints,
+            readout_hidden=args.readout_hidden,
+            tau_min=args.tau_min, tau_max=args.tau_max,
+            tau_readout_max=args.tau_readout_max,
+            film_mode=args.film_mode, hidden_reset=args.hidden_reset,
+            bias_mode=args.bias_mode,
+            readout_gait_bias=bool(args.readout_gait_bias),
+            synaptic=args.synaptic,
+            tau_syn_min=args.tau_syn_min, tau_syn_max=args.tau_syn_max,
+            tau_drive=tau_drive, slope=args.slope).to(device)
+    elif args.arch == "timing_grouped":
+        model = TimingGroupedSNN_Legacy(
             hidden_per_group=args.hidden, n_gaits=len(gait_tables),
             max_gaits=args.max_gaits, n_neurons=args.n_cpg_neurons,
             n_timing=args.n_timing, group_cols=group_cols,
@@ -309,13 +348,10 @@ def build_model(args, run):
             readout_gait_bias=bool(args.readout_gait_bias),
             synaptic=args.synaptic,
             tau_syn_min=args.tau_syn_min, tau_syn_max=args.tau_syn_max,
-            drive_source=args.drive_source,
-            # Fixed, derived: bursts are back-to-back, so period/n_cpg is one burst width (see _TAU_DRIVE_BURSTS).
-            tau_drive=(_TAU_DRIVE_BURSTS * float(period)
-                       / float(args.n_cpg_neurons)),
+            drive_source=args.drive_source, tau_drive=tau_drive,
             slope=args.slope, timing_slope=args.timing_slope).to(device)
     else:
-        # The dense ABLATION: every option is shared with TimingGroupedSNN, so the two differ only in
+        # The dense ABLATION: every option is shared with TimingGroupedSNN_Legacy, so the two differ only in
         # the factorization. Matched capacity: the dense hidden layer is H x H where the grouped model
         # has G blocks of Hg x Hg, so scale --hidden by sqrt(G) to compare at equal parameter count.
         model = DenseSNN(hidden=args.hidden, n_gaits=len(gait_tables),
@@ -363,7 +399,37 @@ def build_model(args, run):
         print(f"      torch.compile: SKIPPED (device={device.type}, not cuda)")
 
     n_par = sum(p.numel() for p in model.parameters())
-    if args.arch == "timing_grouped":
+    if args.arch == "neuromod_grouped":
+        n_dec = len(group_cols)
+        print(f"      hidden={args.hidden} PER GROUP  n_decoders={n_dec}  params={n_par:,}")
+        print(f"      CPG({args.n_cpg_neurons}) -> {n_dec} x ({args.decoder_shape}) "
+              f"[timing {args.n_cpg_neurons} drive LIFs -> {args.hidden} -> {args.hidden} -> "
+              f"readout({args.readout_hidden}) -> {len(group_cols[0])}], "
+              f"no cross talk between sub-networks")
+        print(f"      gait: a ({args.max_gaits},) vector times weight matrices "
+              f"(s_gate, FiLM gamma/beta on l1 and l2, readout bias); no LayerNorm")
+        print(f"      bias_mode={args.bias_mode}  hidden_reset={args.hidden_reset}  "
+              f"film_mode={args.film_mode}  "
+              f"readout_gait_bias={bool(args.readout_gait_bias)}  synaptic={args.synaptic}"
+              + (f" (tau_syn init [{args.tau_syn_min:.0f}, {args.tau_syn_max:.0f}])"
+                 if args.synaptic != "none" else ""))
+        print(f"      drive_lambda={args.drive_lambda:g} ({args.drive_penalty})")
+        if args.bias_mode == "voltage":
+            leaks = ([] if args.film_mode == "gamma_only" else ["film beta"]) + \
+                    ([] if args.hidden_reset == "zero" else ["subtractive reset"])
+            print("      natural gating " + (
+                f"PARTIAL: {' and '.join(leaks)} can still fire a hidden unit on a step "
+                f"its timing units are silent." if leaks else
+                "FULL: voltage bias, gamma-only FiLM and zero reset leave no path for a "
+                "hidden unit to fire on a step its timing units are silent."))
+        print(f"      group -> gait-table cols : " +
+              "  ".join(f"g{i}={grp}" for i, grp in enumerate(group_cols)))
+        for k, v in model.param_breakdown().items():
+            print(f"        {k:<8s}: {v:>9,}  ({100.0 * v / n_par:4.1f}%)")
+        print(f"      tau init ranges: readout [2, {args.tau_readout_max:.0f}]  sub-net "
+              f"[{args.tau_min:.0f}, {args.tau_max:.0f}]  timing FIXED "
+              f"{model.tau_drive:.1f}  (period {period:.0f})")
+    elif args.arch == "timing_grouped":
         n_dec = len(group_cols)
         fan_in = len(timing_map[0])
         print(f"      hidden={args.hidden} PER GROUP  "
@@ -422,11 +488,14 @@ def build_model(args, run):
               f"[{args.tau_timing_min:.0f}, {args.tau_timing_max:.0f}] steps; "
               f"sub-net [{args.tau_min:.0f}, {args.tau_max:.0f}]")
         print(f"      sub_ln={args.sub_ln} (affine=False)  "
-              f"timing LayerNorm: never (see TimingGroupedSNN docstring)")
+              f"timing LayerNorm: never (see TimingGroupedSNN_Legacy docstring)")
     else:
         print(f"      hidden={args.hidden}  params={n_par:,}  "
               f"(fully connected, no leg grouping)")
-    n_film = model.film1.weight.numel() + model.film2.weight.numel()
+    # An nn.Embedding under the legacy archs, a plain (max_gaits, ...) Parameter under
+    # neuromod_grouped.
+    _numel = lambda t: getattr(t, "weight", t).numel()
+    n_film = _numel(model.film1) + _numel(model.film2)
     print(f"      FiLM table : {n_film:,} params for max_gaits="
           f"{args.max_gaits}, of which {len(gait_tables)} row(s) in use; "
           f"unused rows are identity modulation and get no gradient")
@@ -437,10 +506,10 @@ def build_model(args, run):
               f"max_gaits={args.max_gaits}")
         print(f"               (the shared-router alternative produced "
               f"near-identical timing phases across gaits and was reverted — "
-              f"see the TimingGroupedSNN docstring)")
-    elif (args.arch == "timing_grouped"
+              f"see the TimingGroupedSNN_Legacy docstring)")
+    elif (is_grouped(args.arch)
           and args.drive_source in ("cpg", "cpg_lif")):
-        n_sgate = model.s_gate.weight.numel()
+        n_sgate = _numel(model.s_gate)
         n_u     = model.u.numel()
         print(f"      drive: s_gate {n_sgate:,} params (per-gait "
               f"{args.n_cpg_neurons} x {model.G} channel selection) + "
@@ -475,7 +544,7 @@ def prepare_training(args, run):
     # ── Timing-layer diagnostic hook ────────────────────────────
     # A closure, so run_training needs no spike train / phase array. t_eval is in the val
     # region, so the report is about held-out steps.
-    if args.arch == "timing_grouped":
+    if is_grouped(args.arch):
         t_diag = max(t_split, t_lo) + 200
         # Saturated means firing on essentially EVERY CPG spike, i.e. at the ceiling n_cpg * cpg_rate,
         # not at _SAT_FRAC of it (a calibration cap that starts units below the ceiling; a unit at 0.6
