@@ -1273,8 +1273,9 @@ class NeuromodGroupedSNN(nn.Module):
         gait : (B,) int64 index, or (B, max_gaits) float gait vector
         state: (mem_timing, since_upd, mem1, mem2, memo, syn1, syn2, syno, mem_drive)
 
-        Returns (y, state, aux), aux = (x,): the CPG spikes, the same aux contract as the
-        legacy class under cpg_lif.
+        Returns (y, state, aux), aux = (x, spk_d): the CPG spikes, the same aux[0] as the
+        legacy class under cpg_lif (forward() and the spike penalty read only aux[0]),
+        then the timing layer's spikes (B, G, n_neurons), for inference to display.
         """
         (mem_t, since, mem1, mem2, memo,
          syn1, syn2, syno, mem_d) = state
@@ -1344,7 +1345,7 @@ class NeuromodGroupedSNN(nn.Module):
         y     = y_grp.flatten(1).index_select(1, self.out_perm)
         return (y, (mem_t, since, mem1, mem2, memo,
                     syn1, syn2, syno, mem_d),
-                (x,))
+                (x, spk_d))
 
     def forward(self, x_seq, gait_seq, state=None, return_aux=False):
         """x_seq (L, B, n_neurons); gait_seq (L, B) indices or (L, B, max_gaits) vectors.

@@ -615,6 +615,19 @@ class LiveVisualizer:
 _KIND_FRAME, _KIND_GAIT, _KIND_STOP = 0, 1, 2
 
 
+def _pack_frame(gait_idx, cpg_spk, timing_spk, joints, n_cpg, n_timing, n_joints):
+    """
+    One float32 frame [gait, cpg, timing, joints], each part coerced to the width
+    the receiving side splits by. The receiver only knows widths from the config,
+    so a part of any other length used to shift everything after it: 6 timing
+    values against n_timing 18 put joints 12..17 in slots 0..5 and zeros in the
+    rest. Coercing here confines a wrong width to its own panel.
+    """
+    fit = LiveVisualizer._fit
+    return np.concatenate((np.float32([gait_idx]), fit(cpg_spk, n_cpg),
+                           fit(timing_spk, n_timing), fit(joints, n_joints)))
+
+
 def _viz_child(q, cfg, gaits_dir, kwargs):
     """Child entry point: owns the figure, drains the queue, redraws."""
     try:
@@ -700,11 +713,9 @@ class VisualizerProxy:
         # One contiguous float32 buffer rather than a tuple of arrays, so the
         # whole frame is a single small pickle. Layout: [gait, cpg, timing,
         # joints], unpacked by known lengths in the child.
-        self._put(_KIND_FRAME, np.concatenate((
-            np.float32([gait_idx]),
-            np.asarray(cpg_spk, np.float32).reshape(-1),
-            np.asarray(timing_spk, np.float32).reshape(-1),
-            np.asarray(joints, np.float32).reshape(-1))))
+        self._put(_KIND_FRAME, _pack_frame(
+            gait_idx, cpg_spk, timing_spk, joints,
+            self.n_cpg, self.n_timing, self.n_joints))
 
     def notify_gait_switch(self, old, new, mode):
         self._put(_KIND_GAIT, (int(old), int(new), str(mode)))
@@ -849,6 +860,7 @@ class VisualizerClient:
     def __init__(self, cfg, host="localhost", port=5555, maxsize=256,
                  timeout=5.0):
         self.n_cpg = int(cfg_get(cfg, "n_cpg_neurons", 4))
+        self.n_joints = int(cfg_get(cfg, "n_joints", 8))
         nt = cfg_get(cfg, "n_timing")
         self.n_timing = int(nt) if nt else 0
         self.sent = self.dropped = 0
@@ -885,11 +897,12 @@ class VisualizerClient:
             self.dropped += 1
 
     def update(self, cpg_spk, timing_spk, joints, gait_idx):
-        self._put(_KIND_FRAME, np.concatenate((
-            np.float32([gait_idx]),
-            np.asarray(cpg_spk, np.float32).reshape(-1),
-            np.asarray(timing_spk, np.float32).reshape(-1),
-            np.asarray(joints, np.float32).reshape(-1))).tobytes())
+        # Fixed widths matter more here: the server rejects any frame whose
+        # length differs from what the config implies, so a mismatch showed
+        # nothing at all.
+        self._put(_KIND_FRAME, _pack_frame(
+            gait_idx, cpg_spk, timing_spk, joints,
+            self.n_cpg, self.n_timing, self.n_joints).tobytes())
 
     def notify_gait_switch(self, old, new, mode):
         m = str(mode).encode("utf-8")

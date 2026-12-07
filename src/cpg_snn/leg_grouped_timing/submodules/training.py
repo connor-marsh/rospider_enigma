@@ -982,7 +982,8 @@ def run_training(model, tr_sampler, va_sampler, opt, sched, device, args,
                                           ("spk_cyc", "dspk", "g"),
                                           ("n_active", "nact", "g"),
                                           ("align_vel", "avel", "g"),
-                                          ("align_cor", "acor", "g")):
+                                          ("align_cor", "acor", "g"),
+                                          ("align_rate", "arate", "g")):
                     if key not in last_timing_stats[0]:
                         continue
                     for st in last_timing_stats:

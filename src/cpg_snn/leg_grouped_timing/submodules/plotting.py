@@ -392,10 +392,11 @@ def plot_joint_gait_grid(by_joint, leg_cols, period, out_dir, dpi):
 
 
 def plot_alignment_history(metrics_csv, gait_names, out_dir, dpi, ramp=None, lines=True):
-    """Alignment scores over training, from metrics.csv ("avel_/acor_<gait>_g<N>", blank on
-    epochs that were not timing_log_every multiples). One row per gait, velocity score left
-    and corner score right: thin lines are the sub-networks, the bold line their mean, the
-    band their min-max, and the dashed line 0 = random placement. `ramp` = (hold, warmup)
+    """Alignment scores over training, from metrics.csv ("avel_/acor_/arate_<gait>_g<N>",
+    blank on epochs that were not timing_log_every multiples). One row per gait, columns
+    velocity, corner and (when logged) rate: thin lines are the sub-networks, the bold line
+    their mean, the band their min-max, and the dashed line 0 = random placement for
+    velocity and corner (the rate score is a share of phases, not chance-anchored). `ramp` = (hold, warmup)
     epochs shades the sparsity-penalty ramp. Runs without those columns (plain cpg, dense,
     or older than the logging) get a printed note and an early return.
     """
@@ -407,7 +408,7 @@ def plot_alignment_history(metrics_csv, gait_names, out_dir, dpi, ramp=None, lin
         print(f"  [{label}] {metrics_csv} is empty, skipping")
         return
     epochs = np.array([r["epoch"] for r in rows])
-    pat = re.compile(r"^(avel|acor)_(.+)_g(\d+)$")
+    pat = re.compile(r"^(avel|acor|arate)_(.+)_g(\d+)$")
     series = {}                                  # (kind, gait) -> {sub-network: (E,)}
     for col in rows[0]:
         m = pat.match(col)
@@ -421,16 +422,20 @@ def plot_alignment_history(metrics_csv, gait_names, out_dir, dpi, ramp=None, lin
               f"added. Skipping.")
         return
 
-    kinds = (("avel", "Velocity alignment", "#0b5fa5"), ("acor", "Corner alignment", "#c1272d"))
-    fig, axes = plt.subplots(len(gaits), 2, sharex=True, squeeze=False,
-                             figsize=(11.5, 1.2 + 2.3 * len(gaits)))
+    kinds = (("avel", "Velocity alignment", "#0b5fa5"), ("acor", "Corner alignment", "#c1272d"),
+             ("arate", "Rate alignment (share of phases)", "#2a9d3f"))
+    # The rate column only for runs that logged it (older runs have avel/acor only).
+    kinds = tuple(k for k in kinds if k[0] != "arate" or any((k[0], g) in series for g in gaits))
+    fig, axes = plt.subplots(len(gaits), len(kinds), sharex=True, squeeze=False,
+                             figsize=(5.75 * len(kinds), 1.2 + 2.3 * len(gaits)))
     for r, gait in enumerate(gaits):
         for c, (kind, title, color) in enumerate(kinds):
             ax = axes[r, c]
             if ramp:
                 ax.axvspan(ramp[0], ramp[0] + ramp[1], color="0.92", zorder=0,
                            label="penalty ramp" if (r, c) == (0, 0) else None)
-            ax.axhline(0, color="0.4", ls="--", lw=0.8, zorder=1)
+            if kind != "arate":
+                ax.axhline(0, color="0.4", ls="--", lw=0.8, zorder=1)
             subs = series.get((kind, gait), {})
             if subs:
                 Y = np.vstack([subs[g] for g in sorted(subs)])
@@ -450,17 +455,18 @@ def plot_alignment_history(metrics_csv, gait_names, out_dir, dpi, ramp=None, lin
             if c == 0:
                 ax.set_ylabel(gait)
             ax.grid(alpha=0.25)
-    for c in range(2):                           # one y range per column, so rows compare
+    for c, (kind, _, _) in enumerate(kinds):    # one y range per column, so rows compare
         lo = min(ax.get_ylim()[0] for ax in axes[:, c])
         hi = max(ax.get_ylim()[1] for ax in axes[:, c])
         for ax in axes[:, c]:
-            ax.set_ylim(min(lo, -0.05), max(hi, 0.05))
+            ax.set_ylim(*((-0.03, 1.03) if kind == "arate" else (min(lo, -0.05), max(hi, 0.05))))
     for ax in axes[-1]:
         ax.set_xlabel("epoch")
     handles, labels = axes[0, 0].get_legend_handles_labels()
     if handles:
         axes[0, 0].legend(handles, labels, loc="best", fontsize=8, framealpha=0.85)
-    fig.suptitle("Alignment score over training   (0 = random placement, 1 = ideal)",
+    fig.suptitle("Alignment score over training   (velocity, corner: 0 = random placement, "
+                 "1 = ideal;  rate: share of phases at the right spike rate)",
                  fontsize=10, fontweight="bold")
     plt.tight_layout(rect=(0, 0, 1, 0.97))
     _savefig(fig, out_dir, "alignment_history.png", dpi)

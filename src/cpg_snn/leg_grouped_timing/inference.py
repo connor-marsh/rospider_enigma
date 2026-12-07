@@ -487,7 +487,7 @@ class ServoPublisher:
 # ═══════════════════════════════════════════════════════════════════
 
 @torch.no_grad()
-def run(model, cfg, pub, state, sels, viz, args, device):
+def run(model, cfg, pub, gait_state, sels, viz, args, device):
     n_joints = int(cfg_get(cfg, "n_joints", 8))
     lo = float(cfg_get(cfg, "global_min", -124.0))
     hi = float(cfg_get(cfg, "global_max", 124.0))
@@ -505,7 +505,7 @@ def run(model, cfg, pub, state, sels, viz, args, device):
     print(f"  publishing every {args.publish_every} step(s) "
           f"({1.0/(dt*args.publish_every):.1f} Hz)")
 
-    print(f"  starting gait: {names[state.index]}")
+    print(f"  starting gait: {names[gait_state.index]}")
     for sel in sels:
         print(f"  gait switching: {sel.describe()}")
     if not sels:
@@ -521,12 +521,16 @@ def run(model, cfg, pub, state, sels, viz, args, device):
           f"publishing\n")
 
     lat, vlat = [], []
+    # (cpg input, joints in degrees, gait index) per published step, if asked.
+    log = [] if args.log_joints else None
     t_start, step, started = time.perf_counter(), 0, False
     try:
         while n_steps < 0 or step < n_steps:
             # Selection lives entirely in the selectors' own threads; the
             # loop just reads whatever is current.
-            gait_t.fill_(state.index)
+            g = gait_state.index
+            gait_t.fill_(g)
+            gait_t = torch.from_numpy(np.array([0, 0, 1, 0, 0, 0, 0, 0, 0], dtype=np.float32).reshape((1, 9))).to(device)
 
             x = torch.as_tensor(cpg.step(), dtype=torch.float32,
                                 device=device).unsqueeze(0)
@@ -544,16 +548,27 @@ def run(model, cfg, pub, state, sels, viz, args, device):
                     for sel in sels:
                         sel.start()
                     print(f"  settled -- publishing\n")
+                if log is not None:
+                    log.append((x[0].cpu().numpy().copy(), joints.copy(), g))
                 if step % args.publish_every == 0:
                     pub.publish(joints)
                 if viz is not None:
                     # aux is (timing spikes,) for timing_grouped, None for
-                    # dense. In process mode this is a queue put of a few
-                    # hundred bytes; in inline mode it may redraw.
-                    spk_t = (aux[0][0].cpu().numpy() if aux
-                             else np.zeros(0, np.float32))
+                    # dense, and (cpg spikes, timing-layer spikes (B, G, C))
+                    # for neuromod_grouped. A sub-network's C timing units
+                    # are mutually exclusive (one per CPG channel, which never
+                    # co-fire), so "any of them fired" is its one timing
+                    # spike: one per visualizer timing node. In process mode
+                    # this is a queue put of a few hundred bytes; in inline
+                    # mode it may redraw.
+                    if not aux:
+                        spk_t = np.zeros(0, np.float32)
+                    elif getattr(model, "arch", "") == "neuromod_grouped":
+                        spk_t = aux[1][0].amax(-1).cpu().numpy()
+                    else:
+                        spk_t = aux[0][0].cpu().numpy()
                     t_v = time.perf_counter()
-                    viz.update(x[0].cpu().numpy(), spk_t, joints, state.index)
+                    viz.update(x[0].cpu().numpy(), spk_t, joints, g)
                     vlat.append((time.perf_counter() - t_v) * 1e3)
 
             step += 1
@@ -584,6 +599,67 @@ def run(model, cfg, pub, state, sels, viz, args, device):
         real = time.perf_counter() - t_start
         print(f"  {step} steps in {real:.1f}s = {step/max(real,1e-9):.0f} Hz "
               f"(target {1.0/dt:.0f} Hz)")
+    return log
+
+
+def save_joint_log(log, cfg, out_dir, plot_cycles=4.0):
+    """
+    Save a run's logged steps to out_dir/inference_log_<time>.npz (cpg, joints
+    in degrees, gait index; one row per published step) and plot the last
+    `plot_cycles` cycles beside it, laid out like training's recon_*.png
+    (one panel per leg x joint) so the two can be compared directly.
+    """
+    if not log:
+        print("  --log_joints: nothing logged (stopped before settling?)")
+        return
+    from matplotlib.figure import Figure   # no pyplot: no GUI backend needed
+    cpg = np.stack([r[0] for r in log])
+    joints = np.stack([r[1] for r in log])
+    gaits = np.array([r[2] for r in log], dtype=np.int64)
+    names = list(cfg_get(cfg, "gait_names", []))
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = out_dir / time.strftime("inference_log_%Y%m%d_%H%M%S")
+    np.savez(f"{stem}.npz", cpg=cpg, joints=joints, gaits=gaits,
+             gait_names=np.array(names))
+
+    period = float(cfg_get(cfg, "cpg_period_steps", 254.0))
+    n = min(len(joints), max(int(round(plot_cycles * period)), 1))
+    J, G = joints[-n:], gaits[-n:]
+    t = np.arange(len(joints) - n, len(joints))
+    switches = t[1:][G[1:] != G[:-1]]
+    nm = lambda i: names[i] if 0 <= i < len(names) else str(i)
+    shown = " -> ".join(nm(i) for i in [G[0]] + list(G[1:][G[1:] != G[:-1]]))
+    legs = cfg_get(cfg, "leg_cols") or [list(range(J.shape[1]))]
+    ncol = max(len(leg) for leg in legs)
+    fig = Figure(figsize=(5 * ncol, 2.5 * len(legs)))
+    axes = fig.subplots(len(legs), ncol, sharex=True, squeeze=False)
+    print(f"\n  joint outputs over the last {n} logged steps "
+          f"(gait {shown}):")
+    for l, leg in enumerate(legs):
+        for k in range(ncol):
+            ax = axes[l][k]
+            if k >= len(leg):
+                ax.set_visible(False)
+                continue
+            col = leg[k]
+            v = J[:, col]
+            ax.plot(t, v, color="#e63946", lw=1.4)
+            for sw in switches:
+                ax.axvline(sw, color="k", ls="--", lw=1.0, alpha=0.5)
+            ax.set_title(f"leg{l}  col{col}   {v.min():.1f}..{v.max():.1f}\u00b0 "
+                         f"(span {np.ptp(v):.1f}\u00b0)", fontsize=9)
+            ax.grid(alpha=0.25)
+            print(f"    leg{l} col{col:<3} {v.min():7.1f} .. {v.max():7.1f} deg  "
+                  f"span {np.ptp(v):6.1f}")
+        axes[l][0].set_ylabel(f"leg{l}", fontsize=8)
+    for k in range(ncol):
+        axes[-1][k].set_xlabel("published step")
+    fig.suptitle(f"inference joint outputs, last {n} steps  (gait {shown}; "
+                 f"dashed = gait switch)", fontsize=11)
+    fig.tight_layout()
+    fig.savefig(f"{stem}.png", dpi=110)
+    print(f"\n  logged {len(joints)} steps -> {stem}.npz\n  plot -> {stem}.png")
 
 
 def resolve_gait(g, names):
@@ -721,6 +797,12 @@ def main():
                          "this_file_dir/<gaits_dir>. Only needed for --viz, "
                          "which reads per-gait per-joint min/max from them to "
                          "scale the trace plot.")
+    ap.add_argument("--log_joints", action="store_true",
+                    help="Record every published step (CPG input, joint "
+                         "outputs in degrees, gait index) and, on exit, save "
+                         "them to outputs/<model_dir>/inference_logs/ as .npz "
+                         "plus a plot of the last 4 cycles laid out like "
+                         "training's recon_*.png.")
     ap.add_argument("--no_robot", action="store_true",
                     help="Compute commands but publish nothing. No ROS "
                          "imports, so this runs anywhere.")
@@ -794,11 +876,13 @@ def main():
 
     print("\n[3/3] Running ...")
     try:
-        run(model, cfg, pub, state, sels, viz, args, device)
+        log = run(model, cfg, pub, state, sels, viz, args, device)
     finally:
         pub.close()
         if viz is not None:
             viz.close()
+    if log is not None:
+        save_joint_log(log, cfg, model_dir / "inference_logs")
     print("\nDone.")
 
 

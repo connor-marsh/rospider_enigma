@@ -104,6 +104,10 @@ def drive_spike_report(model, spikes, n_gaits, device, period,
     srt = sh.sort(dim=2, descending=True).values
     k90 = (srt.cumsum(dim=2) < 0.90).sum(dim=2) + 1                 # (ng,G)
 
+    # Phase segments and drive-LIF rate levels of this window: gait-independent, so once.
+    rate_ctx = (rate_context(np.asarray(spikes[sl]), model.tau_drive,
+                             float(getattr(model, "thresh", 1.0)))
+                if align_ctx is not None else None)
     align_rows = []
     lines, stats = [], []
     for gi in range(n_gaits):
@@ -127,9 +131,9 @@ def drive_spike_report(model, spikes, n_gaits, device, period,
         fi = lambda v: " ".join(f"{int(z):>2d}" for z in v)
         ff = lambda v: " ".join(f"{z:>5.1f}" for z in v)
         f90 = k90[gi].numpy()
-        # Velocity and corner alignment of each sub-network's collapsed input train, from spikes
-        # already in hand.
-        av_, ac_ = [float("nan")] * G, [float("nan")] * G
+        # Velocity, corner and rate alignment of each sub-network's collapsed input train, from
+        # spikes already in hand.
+        av_, ac_, ar_ = [float("nan")] * G, [float("nan")] * G, [float("nan")] * G
         if align_ctx is not None:
             tr_all = spk[:, 0].cpu().numpy().sum(axis=2)           # (L, G)
             ph_w = np.asarray(align_ctx["phase"][sl], dtype=np.float64)
@@ -139,7 +143,10 @@ def drive_spike_report(model, spikes, n_gaits, device, period,
                     model.group_cols[g], ph_w, align_ctx["phase_zero"],
                     np.isfinite(ph_w), align_ctx["vel_tau"],
                     align_ctx["cor_tau"])
-            align_rows.append((nm, av_, ac_))
+                ar_[g] = alignment_rate(
+                    tr_all[:, g], align_ctx["tables"][gi], model.group_cols[g], ph_w,
+                    align_ctx["phase_zero"], rate_ctx, np.isfinite(ph_w))
+            align_rows.append((nm, av_, ac_, ar_))
         lines.append(f"{indent}drive {nm:>5s} : spk/cyc [{ff(coll)}]")
         lines.append(f"{indent}      {'':>5s}   active  [{fi(active)}] of {C}"
                      f"   dom ch [{fi(dom)}]")
@@ -154,6 +161,7 @@ def drive_spike_report(model, spikes, n_gaits, device, period,
             "dom_ch":   [int(v) for v in dom],
             "align_vel": [float(v) for v in av_],
             "align_cor": [float(v) for v in ac_],
+            "align_rate": [float(v) for v in ar_],
         })
     if align_rows:
         lines += alignment_section(align_rows, indent=indent)
@@ -332,10 +340,113 @@ def alignment_pair(train, table, cols, phase, phase_zero, valid=None,
                             cor_tau, valid))
 
 
+def drive_rate_levels(burst_steps, tau_drive, thresh=1.0, n_gain=2000):
+    """Spike counts one burst can produce from a drive LIF as it runs in drive_spikes_only
+    (fixed threshold, zero reset, decay exp(-1/tau_drive)), over every input gain s. A
+    gain sweep, not a formula, because the answer depends on the burst's own ISIs: a
+    10-spike burst at ISI 2 (fake CPG, tau 40) gives {0,1,2,3,5,10}, the real CPG's ISI 3-4
+    (tau 117) gives {0,1,2,3,4,5,10}. Starts from an empty membrane: the carry-over from
+    the previous burst is exp(-gap/tau_drive), ~8% of a spike on the real CPG.
+    burst_steps: the burst's spike steps, ascending.
+    """
+    b = np.asarray(burst_steps, dtype=np.float64)
+    r = math.exp(-1.0 / max(float(tau_drive), 1e-6))
+    s = np.linspace(1e-3, 1.05 * float(thresh), int(n_gain))
+    mem, k = np.zeros_like(s), np.zeros(s.shape, dtype=np.int64)
+    prev = b[0] if b.size else 0.0
+    for t in b:
+        mem = mem * r ** (t - prev) + s; prev = t
+        fire = mem > thresh
+        k += fire; mem[fire] = 0.0
+    return sorted(set(int(v) for v in k))
+
+
+def rate_context(cpg_spikes, tau_drive, thresh=1.0):
+    """What alignment_rate needs from one CPG window, computed once and shared by every row
+    scored on it. A PHASE is one CPG burst's segment: from that burst's onset to the next
+    burst onset of ANY channel, in firing order (0,5,4,2,3,1 on the real N=6 CPG, so not
+    channel order). Bursts cut by either window edge are dropped, as is the last segment
+    (its end is unknown).
+    cpg_spikes (L, C) binary; returns {"segs": [(channel, start, end, n_cpg_spikes)],
+    "levels": {channel: sorted achievable counts}} or None if no segment is complete.
+    """
+    X = np.asarray(cpg_spikes)
+    L = X.shape[0]
+    bursts = []                                   # (onset, channel, spike steps, cut by an edge)
+    for c in range(X.shape[1]):
+        ts = np.flatnonzero(X[:, c] > 0)
+        if ts.size == 0:
+            continue
+        gaps = np.diff(ts)
+        isi = float(np.median(gaps)) if gaps.size else 1.0
+        cut = np.flatnonzero(gaps > 3.0 * isi) + 1
+        parts = np.split(ts, cut)
+        for i, b in enumerate(parts):
+            edge = ((i == 0 and b[0] < 3 * isi) or
+                    (i == len(parts) - 1 and b[-1] > L - 1 - 3 * isi))
+            bursts.append((int(b[0]), c, b, edge))
+    bursts.sort(key=lambda z: z[0])
+    segs, levels = [], {}
+    for (on, c, b, edge), nxt in zip(bursts[:-1], bursts[1:]):
+        if edge:
+            continue
+        segs.append((c, on, nxt[0], int(b.size)))
+        if c not in levels:
+            levels[c] = drive_rate_levels(b, tau_drive, thresh)
+    return {"segs": segs, "levels": levels} if segs else None
+
+
+def alignment_rate(train, table, cols, phase, phase_zero, rate_ctx, valid=None,
+                   detail=False):
+    """RATE alignment: does each CPG phase get the spike RATE its joint speed calls for?
+    Per phase (rate_context's segments, averaged over the cycles in the window):
+        velocity %  mean |speed| (joint_demand, order 1) over the segment, relative to the
+                    fastest phase of this waveform
+        rate %      the row's spikes in the segment / the CPG's spikes in that burst
+    Both are rounded to the nearest count the drive LIF can produce on that burst
+    (drive_rate_levels, as fractions of the burst; ties go to the lower level), and a phase
+    is CORRECT when the two land on the same level. Score = correct phases / phases.
+    Discrete on purpose: a continuous distance would almost never reach 1.
+    NOT chance-anchored, unlike the velocity and corner scores: random spikes do not score
+    0. NaN if the row has no spikes, the waveform never moves, or rate_ctx is None.
+    detail=True returns (score, per-phase list) for the summary json.
+    """
+    nan = (float("nan"), []) if detail else float("nan")
+    s = np.asarray(train, dtype=np.float64)
+    if valid is not None:
+        s = s * np.asarray(valid, dtype=bool)[:s.shape[0]]
+    if rate_ctx is None or s.sum() <= 0:
+        return nan
+    v = joint_demand(table, cols, phase, phase_zero, 1)
+    cnt, spb, dem = {}, {}, {}
+    for c, a, b, n in rate_ctx["segs"]:
+        cnt.setdefault(c, []).append(float(s[a:b].sum()))
+        spb.setdefault(c, []).append(float(n))
+        dem.setdefault(c, []).append(float(v[a:b].mean()))
+    chans = sorted(cnt)
+    d = np.array([np.mean(dem[c]) for c in chans])
+    if d.max() <= 1e-12:
+        return nan
+    vel_pct = d / d.max()
+    phases, correct = [], []
+    for c, vp in zip(chans, vel_pct):
+        n = float(np.mean(spb[c]))
+        lv = np.asarray(rate_ctx["levels"][c], dtype=np.float64) / n
+        rp = float(np.mean(cnt[c])) / n
+        qv, qr = lv[np.argmin(np.abs(lv - vp))], lv[np.argmin(np.abs(lv - rp))]
+        correct.append(bool(qv == qr))
+        phases.append({"channel": int(c), "velocity_pct": float(vp), "rate_pct": rp,
+                       "velocity_level": float(qv), "rate_level": float(qr),
+                       "correct": correct[-1]})
+    score = float(np.mean(correct))
+    return (score, phases) if detail else score
+
+
 def alignment_section(per_gait, indent="      "):
-    """The printed ALIGNMENT block: one line per gait, grouped by statistic with the two
-    scores side by side (max, min, mean, each as (vel, cor)).
-    per_gait: list of (gait_name, vel_scores, cor_scores).
+    """The printed ALIGNMENT block: one line per gait, grouped by statistic with the three
+    scores side by side (max, min, mean, each as (vel, cor, rate)).
+    per_gait: list of (gait_name, vel_scores, cor_scores[, rate_scores]); a missing rate
+    list (the timing drive, which has no drive LIF) prints n/a.
     """
     def st(a):
         a = np.asarray(a, dtype=np.float64)
@@ -344,15 +455,18 @@ def alignment_section(per_gait, indent="      "):
             return (float("nan"),) * 3
         return float(f.max()), float(f.min()), float(f.mean())
     fmt = lambda x: "  n/a" if not np.isfinite(x) else f"{x:+.2f}"
-    out = [f"{indent}alignment   (velocity, corner)   "
-           f"0 = random, 1 = ideal"]
-    for nm, vel, cor in per_gait:
+    out = [f"{indent}alignment   (velocity, corner, rate)   vel/cor: 0 = random, "
+           f"1 = ideal;  rate: share of phases at the right spike rate"]
+    for row in per_gait:
+        nm, vel, cor = row[:3]
+        rate = row[3] if len(row) > 3 else []
         mv, nv, av = st(vel)
         mc, nc, ac = st(cor)
+        mr, nr, ar = st(rate)
         dead = int((~np.isfinite(np.asarray(vel, dtype=np.float64))).sum())
-        out.append(f"{indent}  {nm:>10s} : max ({fmt(mv)}, {fmt(mc)})   "
-                   f"min ({fmt(nv)}, {fmt(nc)})   "
-                   f"mean ({fmt(av)}, {fmt(ac)})"
+        out.append(f"{indent}  {nm:>10s} : max ({fmt(mv)}, {fmt(mc)}, {fmt(mr)})   "
+                   f"min ({fmt(nv)}, {fmt(nc)}, {fmt(nr)})   "
+                   f"mean ({fmt(av)}, {fmt(ac)}, {fmt(ar)})"
                    + (f"   [{dead} with no input]" if dead else ""))
     return out
 

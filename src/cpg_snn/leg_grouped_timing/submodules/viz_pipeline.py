@@ -62,8 +62,9 @@ Outputs (into --out_dir)
     membranes_<gait>.png          Sub-network membrane traces (sampled units).
     timing_summary.json           Per-row phase / rate / alignment numbers,
                                   machine-readable.
-    alignment_scores.csv          The velocity and corner alignment scores alone,
-                                  one row per (gait, row): easy to open or stack.
+    alignment_scores.csv          The velocity, corner and rate alignment scores
+                                  alone, one row per (gait, row): easy to open or
+                                  stack.
 
     A checkpoint other than best_model.pt (--ckpt epoch100.pt) writes into
     <run>/viz_<ckpt>/ and suffixes timing_summary / alignment_scores with its
@@ -79,9 +80,9 @@ import numpy as np
 import torch
 
 from .analysis import (
-    _ALIGN_COR_TAU, _ALIGN_VEL_TAU, alignment_pair, alignment_section,
+    _ALIGN_COR_TAU, _ALIGN_VEL_TAU, alignment_pair, alignment_rate, alignment_section,
     circ_diff, circular_stats, fundamental_phase, gt_degrees,
-    predict_and_membranes, timing_raster,
+    predict_and_membranes, rate_context, timing_raster,
 )
 from .common import PROJECT_DIR, cfg_get, is_grouped, out_path
 from .cpg import cpg_phase, replay_cpg
@@ -562,7 +563,12 @@ def run_visualization(model_dir, out_dir=None, args=None):
         # circular wrap needs that), past warm-up.
         aw = slice(t_lo, t_hi)
         ph_w = np.asarray(phase[aw], dtype=np.float64)
-        vel_l, cor_l = [], []
+        # The rate score needs drive-LIF spike counts per CPG burst, so it exists only when the row
+        # train is the collapsed drive-LIF train (cpg_lif / neuromod_grouped); n/a otherwise.
+        rate_ctx = (rate_context(spikes[aw], model.tau_drive,
+                                 float(getattr(model, "thresh", 1.0)))
+                    if coll is not None else None)
+        vel_l, cor_l, rate_l = [], [], []
         for j in range(n_row):
             tr_j = row_trains[:, j]
             m = (tr_j > 0) & ok
@@ -576,7 +582,10 @@ def run_visualization(model_dir, out_dir=None, args=None):
             a_vel, a_cor = alignment_pair(
                 tr_j[aw], gait_tables[gi], cols_of[j], ph_w, phase_zero,
                 ok[aw], args.align_vel_tau, args.align_cor_tau)
-            vel_l.append(a_vel); cor_l.append(a_cor)
+            a_rate, rate_ph = alignment_rate(
+                tr_j[aw], gait_tables[gi], cols_of[j], ph_w, phase_zero, rate_ctx,
+                ok[aw], detail=True)
+            vel_l.append(a_vel); cor_l.append(a_cor); rate_l.append(a_rate)
             rows.append({
                 "timing_neuron":   j,
                 "row_kind":        "sub_network" if is_drive else "timing_unit",
@@ -590,6 +599,8 @@ def run_visualization(model_dir, out_dir=None, args=None):
                 "residual_steps":  None if not np.isfinite(res) else float(res * period),
                 "alignment_velocity": None if not np.isfinite(a_vel) else float(a_vel),
                 "alignment_corner":   None if not np.isfinite(a_cor) else float(a_cor),
+                "alignment_rate":     None if not np.isfinite(a_rate) else float(a_rate),
+                "rate_phases":     rate_ph,
                 "dead":            bool(tr_j.sum() == 0),
             })
             tag = "  <-- DEAD" if rows[-1]["dead"] else ""
@@ -620,7 +631,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
                             drive_share=d_share, drive_frac=d_frac)
 
         # Collected, printed once in an ALIGNMENT section after every gait.
-        align_rows.append((gname, vel_l, cor_l))
+        align_rows.append((gname, vel_l, cor_l, rate_l))
         by_joint[gname] = (np.asarray(row_trains[aw], dtype=float), [list(c) for c in cols_of])
         summary[gname] = rows
         plotted.append(gname)
@@ -740,7 +751,13 @@ def run_visualization(model_dir, out_dir=None, args=None):
             "for demand behind it; averaged over the spikes and "
             "chance-anchored: 0 = random placement, 1 = every spike at the "
             "peak, <0 = spikes where demand is low (not bounded at -1; only "
-            "compare positive values across joints). Scored over the "
+            "compare positive values across joints). alignment_rate: per CPG "
+            "phase (a burst's onset to the next burst onset), the joint's mean "
+            "speed as a share of its fastest phase and the row's spikes as a "
+            "share of the CPG burst, each rounded to the nearest count the drive "
+            "LIF can produce on that burst; the score is the share of phases "
+            "where the two match (per-phase values in rate_phases). Not "
+            "chance-anchored; drive-LIF rows only. Scored over the "
             "plotted window [t_lo, t_hi)."),
         "residual_note": ("residual = timing-neuron circular mean phase minus "
                           "the phase of the first Fourier component of that "
@@ -761,8 +778,8 @@ def run_visualization(model_dir, out_dir=None, args=None):
     with open(pc, "w", newline="") as fh:
         wr = _csv.writer(fh)
         wr.writerow(["checkpoint", "gait", "row_kind", "row", "cols",
-                     "align_velocity", "align_corner", "rate_per_cycle",
-                     "dead"])
+                     "align_velocity", "align_corner", "align_rate",
+                     "rate_per_cycle", "dead"])
         for gname in plotted:
             for r in summary.get(gname, []):
                 fmt = lambda v: "" if v is None else f"{v:.4f}"
@@ -771,6 +788,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
                              " ".join(str(c) for c in r["cols"]),
                              fmt(r.get("alignment_velocity")),
                              fmt(r.get("alignment_corner")),
+                             fmt(r.get("alignment_rate")),
                              f"{r['rate_per_cycle']:.3f}", int(r["dead"])])
     print(f"    [saved] {pc}")
     print(f"\nDone — {out_dir.resolve()}")
