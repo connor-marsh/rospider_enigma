@@ -135,6 +135,29 @@ def build_model_from_cfg(cfg, device):
     return model.to(device), arch
 
 
+def upgrade_state_dict(model, sd):
+    """Convert a checkpoint saved under an older parameter LAYOUT to the current one, before
+    load_state_dict. The config fallbacks in build_model_from_cfg cover options a config
+    lacks; they cannot reshape a checkpoint's tensors. Each conversion here reconstructs the
+    old model exactly and is applied only when the shapes say it must be; any other
+    mismatch is left for load_state_dict to report.
+    Returns (state dict, list of notes describing what was converted).
+    """
+    notes = []
+    # w1 (G, Hg) -> (G, 1, Hg): checkpoints from before timing_map let K timing units feed
+    # one sub-network (the "Finalizing leg grouped architecture" chat). With K = 1 the
+    # contraction einsum("bgk,gkh->bgh", spk_sel, w1) is each sub-network's one timing
+    # spike times its w1 row, which is what the old layout computed.
+    w1, p = sd.get("w1"), getattr(model, "w1", None)
+    if (w1 is not None and isinstance(p, torch.Tensor) and w1.dim() == 2 and p.dim() == 3
+            and p.shape[1] == 1 and tuple(w1.shape) == (p.shape[0], p.shape[2])):
+        sd = dict(sd)
+        sd["w1"] = w1.unsqueeze(1)
+        notes.append(f"w1 {tuple(w1.shape)} -> {tuple(sd['w1'].shape)} (pre-timing_map "
+                     f"checkpoint, one timing unit per sub-network)")
+    return sd, notes
+
+
 def load_run(model_dir, ckpt_name, cfg_name, device):
     model_dir = Path(model_dir)
     cfg_path  = in_path(model_dir, cfg_name)
@@ -166,6 +189,9 @@ def load_run(model_dir, ckpt_name, cfg_name, device):
     # wrapper prefix anyway.
     if any(k.startswith("_orig_mod.") for k in sd):
         sd = {k.replace("_orig_mod.", "", 1): v for k, v in sd.items()}
+    sd, upgraded = upgrade_state_dict(model, sd)
+    for note in upgraded:
+        print(f"  NOTE  converted old checkpoint layout: {note}")
     missing, unexpected = model.load_state_dict(sd, strict=False)
     if missing or unexpected:
         print(f"  NOTE  missing keys: {list(missing)}")
