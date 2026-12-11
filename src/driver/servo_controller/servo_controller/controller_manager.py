@@ -91,7 +91,7 @@ class ControllerManager(Node):
         self.get_logger().info('\033[1;32m%s\033[0m' % 'start')
         
         # Disable torques on startup after a brief delay
-        threading.Thread(target=self.delayed_startup_sleep, daemon=True).start()
+        #threading.Thread(target=self.delayed_startup_sleep, daemon=True).start()
 
     def delayed_startup_sleep(self):
         time.sleep(5)

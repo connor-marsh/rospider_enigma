@@ -237,7 +237,10 @@ class HandGestureNode(Node):
                 if self.direction != "":
                     cv2.putText(result_image, self.direction, (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 0, 0), 2)
             try:
-                results = self.hand_detector.process(bgr_image) # 手部、关键点识别(hand and key points recognition)
+                rgb_image = cv2.cvtColor(bgr_image, cv2.COLOR_BGR2RGB)
+                results = self.hand_detector.process(rgb_image) # 手部、关键点识别(hand and key points recognition)
+                #self.get_logger().info(str(results.multi_hand_landmarks))
+                #self.get_logger().info(str(self.draw))
                 if results.multi_hand_landmarks and self.draw :
                     gesture = "none"
                     index_finger_tip = [0, 0]
@@ -251,6 +254,7 @@ class HandGestureNode(Node):
                         angle_list = hand_angle(landmarks)
                         gesture = h_gesture(angle_list) # 根据关键点位置判断手势(judge gesture based on key points position)
                         index_finger_tip = landmarks[8].tolist()
+                    self.get_logger().info(gesture)
 
                     cv2.putText(result_image, gesture.upper(), (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 0), 5)
                     cv2.putText(result_image, gesture.upper(), (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 255, 0), 2)
@@ -280,7 +284,7 @@ class HandGestureNode(Node):
             except Exception as e:
                 self.get_logger().error(str(e))
 
-            if result_image is not None :
+            if result_image is not None:
                 cv2.imshow('result_image', result_image)
                 key = cv2.waitKey(1)
         self.init_action()
