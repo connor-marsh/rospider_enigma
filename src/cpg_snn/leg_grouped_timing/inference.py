@@ -530,7 +530,7 @@ def run(model, cfg, pub, gait_state, sels, viz, args, device):
             # loop just reads whatever is current.
             g = gait_state.index
             gait_t.fill_(g)
-            gait_t = torch.from_numpy(np.array([0, 0, 1, 0, 0, 0, 0, 0, 0], dtype=np.float32).reshape((1, 9))).to(device)
+            # gait_t = torch.from_numpy(np.array([0.5, 0, 0, 0.5, 0, 0, 0, 0, 0], dtype=np.float32).reshape((1, 9))).to(device)
 
             x = torch.as_tensor(cpg.step(), dtype=torch.float32,
                                 device=device).unsqueeze(0)
