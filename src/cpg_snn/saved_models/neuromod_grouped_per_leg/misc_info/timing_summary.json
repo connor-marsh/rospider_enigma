@@ -1,0 +1,1331 @@
+{
+  "source": {
+    "model_dir": "/cerna/home/connor.marsh/rospider_enigma/src/cpg_snn/leg_grouped_timing/outputs/neuromod_grouped_per_leg",
+    "ckpt": "best_model.pt",
+    "cfg": "cpg_lif_snn_config.json",
+    "arch": "neuromod_grouped"
+  },
+  "cpg": {
+    "period_measured": 120.0,
+    "period_from_config": 120.0,
+    "burst_isi_threshold": 15.345955539203944,
+    "n_steps": 5200,
+    "warm_steps": 480
+  },
+  "window": {
+    "t_lo": 480,
+    "t_hi": 840
+  },
+  "alignment": {
+    "tripod": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 23.11627906976744,
+        "mean_phase": 0.5612764170371073,
+        "R": 0.435959537697863,
+        "leg_fundamental_phase": 0.5950051880124025,
+        "residual_cycles": -0.03372877097529525,
+        "residual_steps": -4.04745251703543,
+        "alignment_velocity": 0.2944660404070193,
+        "alignment_corner": 0.038498921345683085,
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 26.46511627906977,
+        "mean_phase": 0.123674669220979,
+        "R": 0.45446855339031383,
+        "leg_fundamental_phase": 0.09838301824846643,
+        "residual_cycles": 0.025291650972512514,
+        "residual_steps": 3.0349981167015017,
+        "alignment_velocity": 0.40850297884824294,
+        "alignment_corner": 0.06071063247781751,
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 30.11627906976744,
+        "mean_phase": 0.686178508098871,
+        "R": 0.4158617763614341,
+        "leg_fundamental_phase": 0.6099605848963849,
+        "residual_cycles": 0.0762179232024861,
+        "residual_steps": 9.146150784298332,
+        "alignment_velocity": 0.3608811903180944,
+        "alignment_corner": 0.040688497303943305,
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 24.348837209302324,
+        "mean_phase": 0.1642029847081059,
+        "R": 0.3829853984595086,
+        "leg_fundamental_phase": 0.6074944570947876,
+        "residual_cycles": -0.44329147238668165,
+        "residual_steps": -53.1949766864018,
+        "alignment_velocity": 0.2639313245260952,
+        "alignment_corner": 0.07163939041734711,
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 30.11627906976744,
+        "mean_phase": 0.575,
+        "R": 0.49213663007045866,
+        "leg_fundamental_phase": 0.6034143874806039,
+        "residual_cycles": -0.028414387480603986,
+        "residual_steps": -3.4097264976724784,
+        "alignment_velocity": 0.3359918271909679,
+        "alignment_corner": 0.06814689926705934,
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 41.25581395348837,
+        "mean_phase": 0.8605559787972605,
+        "R": 0.2987961116144521,
+        "leg_fundamental_phase": 0.5936046375238888,
+        "residual_cycles": 0.2669513412733717,
+        "residual_steps": 32.034160952804605,
+        "alignment_velocity": -0.07336021909049628,
+        "alignment_corner": 0.004445222848299857,
+        "dead": false
+      }
+    ],
+    "ripple": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 25.11627906976744,
+        "mean_phase": 0.670963358616951,
+        "R": 0.341636447590583,
+        "leg_fundamental_phase": 0.42954257994224965,
+        "residual_cycles": 0.24142077867470135,
+        "residual_steps": 28.970493440964162,
+        "alignment_velocity": 0.1597065463541966,
+        "alignment_corner": 0.04025087066283259,
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 35.46511627906977,
+        "mean_phase": 0.035761988419507715,
+        "R": 0.49896479242708075,
+        "leg_fundamental_phase": 0.09838301824846643,
+        "residual_cycles": -0.06262102982895873,
+        "residual_steps": -7.514523579475048,
+        "alignment_velocity": 0.24816847200886302,
+        "alignment_corner": 0.057113429353392385,
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 28.11627906976744,
+        "mean_phase": 0.623388622136561,
+        "R": 0.3080576211024929,
+        "leg_fundamental_phase": 0.776096365007404,
+        "residual_cycles": -0.152707742870843,
+        "residual_steps": -18.32492914450116,
+        "alignment_velocity": 0.18920599243477304,
+        "alignment_corner": 0.03378503533934849,
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 24.186046511627907,
+        "mean_phase": 0.9355663405731471,
+        "R": 0.34977854810543635,
+        "leg_fundamental_phase": 0.7760963637913602,
+        "residual_cycles": 0.15946997678178698,
+        "residual_steps": 19.136397213814437,
+        "alignment_velocity": 0.2640790424665721,
+        "alignment_corner": -0.027179501344677587,
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 30.11627906976744,
+        "mean_phase": 0.575,
+        "R": 0.49213663007045866,
+        "leg_fundamental_phase": 0.6034143874806039,
+        "residual_cycles": -0.028414387480603986,
+        "residual_steps": -3.4097264976724784,
+        "alignment_velocity": 0.3359918271909679,
+        "alignment_corner": 0.06814689926705934,
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 43.46511627906977,
+        "mean_phase": 0.04412205703891634,
+        "R": 0.2507100761810288,
+        "leg_fundamental_phase": 0.42707645214065204,
+        "residual_cycles": -0.3829543951017357,
+        "residual_steps": -45.95452741220828,
+        "alignment_velocity": -0.031890100740535283,
+        "alignment_corner": 0.007342627471216969,
+        "dead": false
+      }
+    ],
+    "tripod_left": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 28.069767441860463,
+        "mean_phase": 0.6943971630321881,
+        "R": 0.5081017860822543,
+        "leg_fundamental_phase": 0.09175037934360329,
+        "residual_cycles": -0.3973532163114153,
+        "residual_steps": -47.68238595736983,
+        "alignment_velocity": 0.36032580310854134,
+        "alignment_corner": 0.041375020072978365,
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 33.46511627906977,
+        "mean_phase": 0.10405577947959559,
+        "R": 0.4062510720822792,
+        "leg_fundamental_phase": 0.5185185185185186,
+        "residual_cycles": -0.414462739038923,
+        "residual_steps": -49.73552868467076,
+        "alignment_velocity": 0.03723156379061293,
+        "alignment_corner": 0.033494209477340636,
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 33.16279069767442,
+        "mean_phase": 0.6851671355305027,
+        "R": 0.319629094815127,
+        "leg_fundamental_phase": 0.5917503793029684,
+        "residual_cycles": 0.09341675622753431,
+        "residual_steps": 11.210010747304118,
+        "alignment_velocity": 0.25014535062295196,
+        "alignment_corner": 0.02043218158408717,
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 32.348837209302324,
+        "mean_phase": 0.2953736258088492,
+        "R": 0.43468583990312015,
+        "leg_fundamental_phase": 0.11179334770539395,
+        "residual_cycles": 0.18358027810345523,
+        "residual_steps": 22.02963337241463,
+        "alignment_velocity": 0.1496752410845609,
+        "alignment_corner": 0.05411353812721279,
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 30.162790697674417,
+        "mean_phase": 0.5907447837148271,
+        "R": 0.3969356838259808,
+        "leg_fundamental_phase": 0.15740740740740744,
+        "residual_cycles": 0.43333737630741964,
+        "residual_steps": 52.000485156890356,
+        "alignment_velocity": 0.06451588485509618,
+        "alignment_corner": 0.036599229167997634,
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 35.348837209302324,
+        "mean_phase": 0.06666666666666662,
+        "R": 0.13666817476436602,
+        "leg_fundamental_phase": 0.611793347322693,
+        "residual_cycles": 0.4548733193439737,
+        "residual_steps": 54.58479832127684,
+        "alignment_velocity": 0.09581621112278,
+        "alignment_corner": 0.014083131913953825,
+        "dead": false
+      }
+    ],
+    "ripple_left": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 28.186046511627907,
+        "mean_phase": 0.6378498976139049,
+        "R": 0.35831849994945886,
+        "leg_fundamental_phase": 0.9252436893316431,
+        "residual_cycles": -0.28739379171773827,
+        "residual_steps": -34.48725500612859,
+        "alignment_velocity": 0.05263184564638084,
+        "alignment_corner": 0.0390949852833959,
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 35.46511627906977,
+        "mean_phase": 0.1257214522591831,
+        "R": 0.365816931042853,
+        "leg_fundamental_phase": 0.5185185185185186,
+        "residual_cycles": -0.3927970662593355,
+        "residual_steps": -47.13564795112026,
+        "alignment_velocity": 0.030776566041775612,
+        "alignment_corner": 0.026581818734885757,
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 33.18604651162791,
+        "mean_phase": 0.4823801835572526,
+        "R": 0.3775298569076811,
+        "leg_fundamental_phase": 0.7584789803818386,
+        "residual_cycles": -0.276098796824586,
+        "residual_steps": -33.13185561895032,
+        "alignment_velocity": 0.29192503150839344,
+        "alignment_corner": 0.018431441536188344,
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 25.069767441860463,
+        "mean_phase": 0.7960241902007704,
+        "R": 0.3722879765668593,
+        "leg_fundamental_phase": 0.2785580558838408,
+        "residual_cycles": -0.48253386568307044,
+        "residual_steps": -57.904063881968455,
+        "alignment_velocity": 0.13498349556111275,
+        "alignment_corner": 0.025792533479838446,
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 31.162790697674417,
+        "mean_phase": 0.6355113544588409,
+        "R": 0.34850153639863024,
+        "leg_fundamental_phase": 0.15740740740740744,
+        "residual_cycles": 0.47810394705143344,
+        "residual_steps": 57.37247364617201,
+        "alignment_velocity": 0.0650031687309986,
+        "alignment_corner": 0.023633820871611942,
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 35.23255813953488,
+        "mean_phase": 0.4039656689009623,
+        "R": 0.2606711325246912,
+        "leg_fundamental_phase": 0.4452866577340686,
+        "residual_cycles": -0.04132098883310631,
+        "residual_steps": -4.958518659972757,
+        "alignment_velocity": 0.22749100611484666,
+        "alignment_corner": 0.030255712733947834,
+        "dead": false
+      }
+    ],
+    "tripod_backwards": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 33.46511627906977,
+        "mean_phase": 0.18490845726045438,
+        "R": 0.3227573166994469,
+        "leg_fundamental_phase": 0.6074944570947876,
+        "residual_cycles": -0.4225859998343332,
+        "residual_steps": -50.71031998011998,
+        "alignment_velocity": 0.25726918149057176,
+        "alignment_corner": 0.033746457399390556,
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 31.232558139534884,
+        "mean_phase": 0.5849333910507604,
+        "R": 0.28167718148159465,
+        "leg_fundamental_phase": 0.10341438748060403,
+        "residual_cycles": 0.4815190035701563,
+        "residual_steps": 57.78228042841876,
+        "alignment_velocity": 0.291736771674865,
+        "alignment_corner": 0.030433837966490393,
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 28.232558139534884,
+        "mean_phase": 0.9776886230148107,
+        "R": 0.3477545183415442,
+        "leg_fundamental_phase": 0.5936046375238888,
+        "residual_cycles": 0.38408398549092193,
+        "residual_steps": 46.09007825891063,
+        "alignment_velocity": 0.04498406623298408,
+        "alignment_corner": 0.03818940983167037,
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 32.116279069767444,
+        "mean_phase": 0.6948979082876212,
+        "R": 0.39083197639357004,
+        "leg_fundamental_phase": 0.5950051880124025,
+        "residual_cycles": 0.09989272027521867,
+        "residual_steps": 11.98712643302624,
+        "alignment_velocity": 0.281643248581656,
+        "alignment_corner": 0.02974231356715094,
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 30.348837209302324,
+        "mean_phase": 0.24166666666666667,
+        "R": 0.3184553768216233,
+        "leg_fundamental_phase": 0.5983830182484664,
+        "residual_cycles": -0.3567163515817997,
+        "residual_steps": -42.805962189815965,
+        "alignment_velocity": 0.14327589006633154,
+        "alignment_corner": 0.02171461877211966,
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 41.13953488372093,
+        "mean_phase": 0.7344401664630748,
+        "R": 0.32709105613127126,
+        "leg_fundamental_phase": 0.6099605848963849,
+        "residual_cycles": 0.12447958156668981,
+        "residual_steps": 14.937549788002777,
+        "alignment_velocity": 0.16726816305646078,
+        "alignment_corner": 0.03706436603146255,
+        "dead": false
+      }
+    ],
+    "ripple_backwards": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 25.27906976744186,
+        "mean_phase": 0.9479984452446325,
+        "R": 0.29070549571450605,
+        "leg_fundamental_phase": 0.7760963637913602,
+        "residual_cycles": 0.17190208145327235,
+        "residual_steps": 20.628249774392682,
+        "alignment_velocity": 0.18153840009014485,
+        "alignment_corner": 0.08478214149593007,
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 26.11627906976744,
+        "mean_phase": 0.6359014533777578,
+        "R": 0.4693367377449462,
+        "leg_fundamental_phase": 0.10341438748060403,
+        "residual_cycles": -0.46751293410284633,
+        "residual_steps": -56.101552092341564,
+        "alignment_velocity": 0.41408905326306855,
+        "alignment_corner": 0.05053433691630891,
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 23.069767441860463,
+        "mean_phase": 0.859749104504728,
+        "R": 0.2644635055880116,
+        "leg_fundamental_phase": 0.42707645214065204,
+        "residual_cycles": 0.4326726523640759,
+        "residual_steps": 51.92071828368911,
+        "alignment_velocity": -0.02541166769697646,
+        "alignment_corner": 0.0014982872305661825,
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 31.232558139534884,
+        "mean_phase": 0.9051481998623873,
+        "R": 0.4172112618317787,
+        "leg_fundamental_phase": 0.42954257994224965,
+        "residual_cycles": 0.4756056199201376,
+        "residual_steps": 57.072674390416516,
+        "alignment_velocity": 0.29175452162910426,
+        "alignment_corner": 0.0377956067763672,
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 30.348837209302324,
+        "mean_phase": 0.24166666666666667,
+        "R": 0.3184553768216233,
+        "leg_fundamental_phase": 0.5983830182484664,
+        "residual_cycles": -0.3567163515817997,
+        "residual_steps": -42.805962189815965,
+        "alignment_velocity": 0.14327589006633154,
+        "alignment_corner": 0.02171461877211966,
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 43.18604651162791,
+        "mean_phase": 0.5929004732209198,
+        "R": 0.24357950869966755,
+        "leg_fundamental_phase": 0.776096365007404,
+        "residual_cycles": -0.1831958917864842,
+        "residual_steps": -21.983507014378105,
+        "alignment_velocity": 0.13052465379012743,
+        "alignment_corner": 0.00920691458343289,
+        "dead": false
+      }
+    ],
+    "tripod_right": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 33.46511627906977,
+        "mean_phase": 0.08892711032535154,
+        "R": 0.20967926817008622,
+        "leg_fundamental_phase": 0.11179334770539395,
+        "residual_cycles": -0.022866237380042398,
+        "residual_steps": -2.7439484856050878,
+        "alignment_velocity": 0.25685023022783043,
+        "alignment_corner": 0.032003468922578646,
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 30.11627906976744,
+        "mean_phase": 0.575,
+        "R": 0.49213663007045866,
+        "leg_fundamental_phase": 0.6574074074074074,
+        "residual_cycles": -0.08240740740740748,
+        "residual_steps": -9.888888888888898,
+        "alignment_velocity": 0.06928337255678049,
+        "alignment_corner": 0.05124341774745869,
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 28.348837209302324,
+        "mean_phase": 0.12418988005962009,
+        "R": 0.31517175057158076,
+        "leg_fundamental_phase": 0.611793347322693,
+        "residual_cycles": -0.4876034672630729,
+        "residual_steps": -58.51241607156875,
+        "alignment_velocity": 0.20544874356193243,
+        "alignment_corner": 0.06864642662931428,
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 28.093023255813954,
+        "mean_phase": 0.5666666666666667,
+        "R": 0.2740908192885596,
+        "leg_fundamental_phase": 0.09175037934360329,
+        "residual_cycles": 0.47491628732306335,
+        "residual_steps": 56.9899544787676,
+        "alignment_velocity": 0.13346395853424647,
+        "alignment_corner": 0.03735092713493241,
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 24.302325581395348,
+        "mean_phase": 0.044705441102522926,
+        "R": 0.36914985051652904,
+        "leg_fundamental_phase": 0.01851851851851854,
+        "residual_cycles": 0.026186922584004346,
+        "residual_steps": 3.1424307100805215,
+        "alignment_velocity": 0.043455508632196216,
+        "alignment_corner": 0.025088210859153692,
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 28.232558139534884,
+        "mean_phase": 0.45752321339295343,
+        "R": 0.31517175057158087,
+        "leg_fundamental_phase": 0.5917503793029684,
+        "residual_cycles": -0.13422716591001493,
+        "residual_steps": -16.107259909201794,
+        "alignment_velocity": 0.14041977107416945,
+        "alignment_corner": 0.03288228979910586,
+        "dead": false
+      }
+    ],
+    "ripple_right": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 25.348837209302324,
+        "mean_phase": 0.03869248582372111,
+        "R": 0.31705434095104684,
+        "leg_fundamental_phase": 0.2785580558838408,
+        "residual_cycles": -0.23986557006011966,
+        "residual_steps": -28.78386840721436,
+        "alignment_velocity": 0.1539342597880384,
+        "alignment_corner": 0.07284083611879473,
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 30.6046511627907,
+        "mean_phase": 0.5779487740470368,
+        "R": 0.47090017421836344,
+        "leg_fundamental_phase": 0.6574074074074074,
+        "residual_cycles": -0.07945863336037062,
+        "residual_steps": -9.535036003244475,
+        "alignment_velocity": 0.07944707837582624,
+        "alignment_corner": 0.061293028703160245,
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 24.186046511627907,
+        "mean_phase": 0.2747872389880651,
+        "R": 0.32820912221514054,
+        "leg_fundamental_phase": 0.4452866577340686,
+        "residual_cycles": -0.1704994187460035,
+        "residual_steps": -20.45993024952042,
+        "alignment_velocity": 0.26353143236775695,
+        "alignment_corner": 0.06887127279514352,
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 21.093023255813954,
+        "mean_phase": 0.6389573152080985,
+        "R": 0.2944323024152152,
+        "leg_fundamental_phase": 0.9252436893316431,
+        "residual_cycles": -0.28628637412354463,
+        "residual_steps": -34.35436489482535,
+        "alignment_velocity": -0.01891198472863191,
+        "alignment_corner": 0.04874623811259818,
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 23.069767441860463,
+        "mean_phase": 0.8652871488688487,
+        "R": 0.27334584852019606,
+        "leg_fundamental_phase": 0.01851851851851854,
+        "residual_cycles": -0.15323136964966988,
+        "residual_steps": -18.387764357960386,
+        "alignment_velocity": 0.03972538648386211,
+        "alignment_corner": 0.02093501100215946,
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 40.46511627906977,
+        "mean_phase": 0.2051305234956337,
+        "R": 0.3272068419457911,
+        "leg_fundamental_phase": 0.7584789803818386,
+        "residual_cycles": 0.4466515431137952,
+        "residual_steps": 53.59818517365542,
+        "alignment_velocity": -0.0428578086973006,
+        "alignment_corner": 0.02367244685903991,
+        "dead": false
+      }
+    ],
+    "stand": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 17.069767441860463,
+        "mean_phase": 0.40447828283366494,
+        "R": 0.47642023464016886,
+        "leg_fundamental_phase": null,
+        "residual_cycles": null,
+        "residual_steps": null,
+        "alignment_velocity": null,
+        "alignment_corner": null,
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 13.232558139534884,
+        "mean_phase": 0.23803524324257685,
+        "R": 0.5120967972003302,
+        "leg_fundamental_phase": null,
+        "residual_cycles": null,
+        "residual_steps": null,
+        "alignment_velocity": null,
+        "alignment_corner": null,
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 12.0,
+        "mean_phase": 0.8779163067376207,
+        "R": 0.7208165385376913,
+        "leg_fundamental_phase": null,
+        "residual_cycles": null,
+        "residual_steps": null,
+        "alignment_velocity": null,
+        "alignment_corner": null,
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 11.0,
+        "mean_phase": 0.725,
+        "R": 0.8685146640589726,
+        "leg_fundamental_phase": null,
+        "residual_cycles": null,
+        "residual_steps": null,
+        "alignment_velocity": null,
+        "alignment_corner": null,
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 17.232558139534884,
+        "mean_phase": 0.2837522390606864,
+        "R": 0.421473612934463,
+        "leg_fundamental_phase": null,
+        "residual_cycles": null,
+        "residual_steps": null,
+        "alignment_velocity": null,
+        "alignment_corner": null,
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 11.023255813953488,
+        "mean_phase": 0.9182667243840936,
+        "R": 0.7938175114481303,
+        "leg_fundamental_phase": null,
+        "residual_cycles": null,
+        "residual_steps": null,
+        "alignment_velocity": null,
+        "alignment_corner": null,
+        "dead": false
+      }
+    ]
+  },
+  "learned_routing_argmax": null,
+  "drive_gates": {
+    "dominant_channel": {
+      "tripod": [
+        3,
+        0,
+        3,
+        1,
+        3,
+        0
+      ],
+      "ripple": [
+        4,
+        0,
+        3,
+        5,
+        3,
+        0
+      ],
+      "tripod_left": [
+        3,
+        0,
+        3,
+        1,
+        3,
+        0
+      ],
+      "ripple_left": [
+        3,
+        0,
+        2,
+        5,
+        3,
+        1
+      ],
+      "tripod_backwards": [
+        0,
+        1,
+        5,
+        3,
+        0,
+        3
+      ],
+      "ripple_backwards": [
+        0,
+        3,
+        5,
+        4,
+        0,
+        2
+      ],
+      "tripod_right": [
+        0,
+        3,
+        1,
+        2,
+        0,
+        3
+      ],
+      "ripple_right": [
+        0,
+        3,
+        2,
+        3,
+        5,
+        0
+      ],
+      "stand": [
+        2,
+        1,
+        5,
+        4,
+        1,
+        5
+      ]
+    },
+    "channels_for_90pct_drive": [
+      [
+        4,
+        3,
+        4,
+        5,
+        4,
+        5
+      ],
+      [
+        5,
+        4,
+        5,
+        5,
+        4,
+        5
+      ],
+      [
+        4,
+        4,
+        4,
+        5,
+        4,
+        6
+      ],
+      [
+        4,
+        5,
+        4,
+        5,
+        5,
+        5
+      ],
+      [
+        4,
+        3,
+        5,
+        5,
+        4,
+        5
+      ],
+      [
+        4,
+        3,
+        4,
+        4,
+        4,
+        5
+      ],
+      [
+        3,
+        4,
+        5,
+        5,
+        5,
+        5
+      ],
+      [
+        4,
+        4,
+        4,
+        4,
+        4,
+        5
+      ],
+      [
+        5,
+        2,
+        2,
+        1,
+        4,
+        1
+      ]
+    ]
+  },
+  "alignment_score_note": "alignment_velocity / alignment_corner: how well the row's input spikes coincide with the joint's speed |dtheta/dt| / curvature |dtheta^2/dt^2|, both taken from the SMOOTH gait table at each step's exact phase (not the staircase per-step target). Per step, the demand at that step, or decayed credit for higher demand shortly AHEAD (horizons in alignment_horizons), never for demand behind it; averaged over the spikes and chance-anchored: 0 = random placement, 1 = every spike at the peak, <0 = spikes where demand is low (not bounded at -1; only compare positive values across joints). Scored over the plotted window [t_lo, t_hi).",
+  "residual_note": "residual = timing-neuron circular mean phase minus the phase of the first Fourier component of that leg's first gait-table column; a consistent reference, not a biomechanical footfall event",
+  "checkpoint": "best_model.pt",
+  "alignment_horizons": {
+    "velocity": 3.0,
+    "corner": 1.0
+  }
+}
