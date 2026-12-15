@@ -488,6 +488,80 @@ class ServoPublisher:
 # 4.  Inference loop
 # ═══════════════════════════════════════════════════════════════════
 
+def parse_gait_mix(items, names):
+    """['tripod=0.3', 'tripod_left=0.7'] -> ([names], np.array([weights])). Names must be
+    in the config's gait_names, since the model is conditioned on that order."""
+    mix_names, mix_w = [], []
+    for it in items:
+        if "=" not in it:
+            raise SystemExit(f"--gait_mix entries are NAME=WEIGHT, got {it!r}.")
+        n, w = it.split("=", 1)
+        if n not in names:
+            raise SystemExit(f"--gait_mix: {n!r} is not in this model's gait_names "
+                             f"{names}.")
+        if n in mix_names:
+            raise SystemExit(f"--gait_mix: {n!r} given twice.")
+        mix_names.append(n)
+        mix_w.append(float(w))
+    return mix_names, np.asarray(mix_w, dtype=np.float64)
+
+
+class TableMix:
+    """
+    The weighted sum of gait tables, looked up at the live CPG phase exactly as training
+    builds targets: tables upsampled to the config's target_rows, phase ramping 0 -> 1
+    from one neuron-0 burst onset to the next, row = floor(((phase + phase_zero) % 1) * R).
+
+    Training knows the next onset; live, it is not known yet, so the phase is
+    (steps since the last onset) / (last measured onset interval), held just below 1 if
+    a cycle runs long rather than wrapping early. The CPG is deterministic, so the
+    interval does not change once running.
+
+    Onsets: a neuron-0 spike more than period/2 steps after the previous neuron-0 spike.
+    Training thresholds with a KDE on the ISIs instead; any threshold between the
+    within-burst ISI and the inter-burst gap gives the same onsets, and period/2 sits
+    between them for any N >= 3.
+    """
+
+    def __init__(self, cfg, mix_names, mix_w, gaits_dir):
+        from submodules.data import load_gait_tables, upsample_gait_tables
+        target_rows = cfg_get(cfg, "target_rows")
+        if target_rows is None:
+            # Before target_rows existed, training upsampled to the longest of its
+            # gait tables, so take that over all of the config's gaits.
+            all_tables, _ = load_gait_tables(list(cfg_get(cfg, "gait_names", [])),
+                                             gaits_dir)
+            target_rows = max(len(t) for t in all_tables)
+        tables, names = load_gait_tables(mix_names, gaits_dir)
+        tables, _ = upsample_gait_tables(tables, names, target_rows=int(target_rows),
+                                         verbose=False)
+        self.table = sum(w * t.astype(np.float64) for w, t in zip(mix_w, tables))
+        self.R = len(self.table)
+        self.phase_zero = float(cfg_get(cfg, "phase_zero", 0.0))
+        self.period = float(cfg_get(cfg, "cpg_period_steps", 254.0))
+        self.thr = 0.5 * self.period
+        self.t = 0
+        self.last_spike = None
+        self.last_onset = None
+
+    def step(self, spikes):
+        """Call once per CPG step with that step's spike vector. Returns the mixed
+        joint row in degrees, or None before the first neuron-0 onset."""
+        t = self.t
+        self.t += 1
+        if spikes[0] > 0:
+            if self.last_spike is None or t - self.last_spike > self.thr:
+                if self.last_onset is not None:
+                    self.period = float(t - self.last_onset)
+                self.last_onset = t
+            self.last_spike = t
+        if self.last_onset is None:
+            return None
+        ph = min((t - self.last_onset) / self.period, 1.0 - 1e-9)
+        row = int(((ph + self.phase_zero) % 1.0) * self.R) % self.R
+        return self.table[row]
+
+
 @torch.no_grad()
 def run(model, cfg, pub, gait_state, sels, viz, args, device):
     n_joints = int(cfg_get(cfg, "n_joints", 8))
@@ -517,6 +591,34 @@ def run(model, cfg, pub, gait_state, sels, viz, args, device):
     state = model.init_state(1, device)
     gait_t = torch.zeros(1, dtype=torch.long, device=device)
 
+    # --gait_mix: a fixed float gait vector replaces the selector's one-hot.
+    mix_vec, table_mix = None, None
+    if args.gait_mix:
+        mix_names, mix_w = parse_gait_mix(args.gait_mix, names)
+        n_vec = int(getattr(model, "max_gaits", len(names)))
+        v = np.zeros((1, n_vec), dtype=np.float32)
+        for n, w in zip(mix_names, mix_w):
+            v[0, names.index(n)] = w
+        mix_vec = torch.from_numpy(v).to(device)
+        desc = " + ".join(f"{w:g}*{n}" for n, w in zip(mix_names, mix_w))
+        print(f"  gait vector override: {desc}  (sum {mix_w.sum():g}, "
+              f"L2 norm {np.sqrt((mix_w ** 2).sum()):g})")
+        if sels:
+            print("  NOTE: --gait_mix fixes the gait vector; the gait switching "
+                  "above still runs but has no effect.")
+        if args.publish_table_mix:
+            gaits_dir = Path(__file__).resolve().parent / args.gaits_dir
+            table_mix = TableMix(cfg, mix_names, mix_w, gaits_dir)
+            print(f"  PUBLISHING THE TABLE MIX ({desc}) from {gaits_dir}, not the "
+                  f"network output. --log_joints and --viz still show the network.")
+            if abs(mix_w.sum() - 1.0) > 1e-6:
+                print(f"  WARNING: weights sum to {mix_w.sum():g}, so the published "
+                      f"angles, including the neutral pose, are scaled by that much.")
+    elif args.publish_table_mix:
+        raise SystemExit("--publish_table_mix needs --gait_mix to say which tables "
+                         "and weights.")
+    gait_in = mix_vec if mix_vec is not None else gait_t
+
     settle = int(args.settle_cycles * period)
     n_steps = settle + int(args.cycles * period) if args.cycles > 0 else -1
     print(f"  settling {settle} steps ({args.settle_cycles} cycles) before "
@@ -532,12 +634,15 @@ def run(model, cfg, pub, gait_state, sels, viz, args, device):
             # loop just reads whatever is current.
             g = gait_state.index
             gait_t.fill_(g)
-            # gait_t = torch.from_numpy(np.array([0, 0, 1, 0, 0, 0, 0, 0, 0], dtype=np.float32).reshape((1, 9))).to(device)
 
-            x = torch.as_tensor(cpg.step(), dtype=torch.float32,
+            spk = cpg.step()
+            # Every step, settling included, so it has seen the onsets by the time
+            # publishing starts.
+            table_row = table_mix.step(spk) if table_mix is not None else None
+            x = torch.as_tensor(spk, dtype=torch.float32,
                                 device=device).unsqueeze(0)
             t0 = time.perf_counter()
-            y, state, aux = model.step(x, gait_t, state)
+            y, state, aux = model.step(x, gait_in, state)
             lat.append((time.perf_counter() - t0) * 1e3)
             joints = y[0].cpu().numpy() * scale + shift
 
@@ -553,7 +658,10 @@ def run(model, cfg, pub, gait_state, sels, viz, args, device):
                 if log is not None:
                     log.append((x[0].cpu().numpy().copy(), joints.copy(), g))
                 if step % args.publish_every == 0:
-                    pub.publish(joints)
+                    if table_mix is None:
+                        pub.publish(joints)
+                    elif table_row is not None:
+                        pub.publish(table_row)
                 if viz is not None:
                     # aux is (timing spikes,) for timing_grouped, None for
                     # dense, and (cpg spikes, timing-layer spikes (B, G, C))
@@ -731,6 +839,18 @@ def main():
                     help="For --gait_switch schedule: 'cycle:gait' pairs, e.g. "
                          "'0:tripod,8:ripple,16:0'. Cycles count from the "
                          "first published cycle, not from start-up.")
+    ap.add_argument("--gait_mix", type=str, nargs="+", default=None,
+                    metavar="NAME=WEIGHT",
+                    help="Feed the model this fixed float gait vector instead of "
+                         "the selected gait, e.g. 'tripod=0.3 tripod_left=0.7'. "
+                         "Names from the config's gait_names; unnamed gaits get 0. "
+                         "Overrides --gait/--gait_switch.")
+    ap.add_argument("--publish_table_mix", action="store_true",
+                    help="With --gait_mix: publish the same weighted sum of the "
+                         "gait tables (from --gaits_dir), looked up at the live "
+                         "CPG phase as training builds targets, instead of the "
+                         "network output. The network still runs for --log_joints "
+                         "and --viz.")
     ap.add_argument("--base_gait", type=str, default="tripod",
                     help="For --gait_switch keyboard: W uses this name, A/S/D "
                          "append _left/_backwards/_right. Any missing name is "
@@ -796,8 +916,9 @@ def main():
                          "plot.")
     ap.add_argument("--gaits_dir", type=str, default="../gaits",
                     help="Folder of {name}.csv gait tables, resolved as "
-                         "this_file_dir/<gaits_dir>. Only needed for --viz, "
-                         "which reads per-gait per-joint min/max from them to "
+                         "this_file_dir/<gaits_dir>. Only needed for --viz "
+                         "and --publish_table_mix; --viz "
+                         "reads per-gait per-joint min/max from them to "
                          "scale the trace plot.")
     ap.add_argument("--log_joints", action="store_true",
                     help="Record every published step (CPG input, joint "
