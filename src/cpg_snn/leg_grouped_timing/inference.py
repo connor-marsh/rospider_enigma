@@ -472,7 +472,9 @@ class ServoPublisher:
         msg.duration = self.duration
         msg.position = [self._ServoPosition(id=i, position=float(v))
                         for i, v in zip(self.ids, values)]
-        msg.position_unit = "pulse"
+        # The gait tables (and so the model's output) are in degrees; the servo stack converts
+        # to pulses. Models trained on the old pulse-width tables need "pulse" here instead.
+        msg.position_unit = "deg"
         self.pub.publish(msg)
 
     def close(self):
@@ -530,7 +532,7 @@ def run(model, cfg, pub, gait_state, sels, viz, args, device):
             # loop just reads whatever is current.
             g = gait_state.index
             gait_t.fill_(g)
-            # gait_t = torch.from_numpy(np.array([0.5, 0, 0, 0.5, 0, 0, 0, 0, 0], dtype=np.float32).reshape((1, 9))).to(device)
+            # gait_t = torch.from_numpy(np.array([0, 0, 1, 0, 0, 0, 0, 0, 0], dtype=np.float32).reshape((1, 9))).to(device)
 
             x = torch.as_tensor(cpg.step(), dtype=torch.float32,
                                 device=device).unsqueeze(0)
