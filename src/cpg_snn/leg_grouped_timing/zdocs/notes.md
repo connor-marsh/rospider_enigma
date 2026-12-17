@@ -225,11 +225,30 @@ Kept because legacy runs can still train. [code]
   stayed; `nact_` 2-4. Reading [session]: the dip is overshoot (PR is rich-get-richer and Adam
   revives channels the task still needs); with a hold the task has already spread the gains, so
   PR starts with a large gradient (toy: 0.034 at 1% spread, 0.19 at 5%, 0.38 at 10%).
-- **Mixed gait vectors** give nonsense on a model trained only on one-hot gaits [your runs:
-  0.5 tripod + 0.5 tripod_right]. Likely causes [session]: no mixed targets in training; the mix
-  averages `s_gate`, and spike count is a staircase in the gain, so the timing layer emits a
-  pattern neither gait trained on; the two gaits' encodings were learned independently. Making
-  mixes meaningful needs training targets at intermediate values.
+- **Mixed gait vectors.** On a model trained only on one-hot gaits [your runs]: mixing gaits
+  with *different* footfall order (tripod + tripod_right) gives nonsense (two femur swings per
+  cycle, the two orders superimposed); mixing gaits with the *same* order (forward + left, or
+  backward + right, of tripod or ripple) walks diagonally on the robot at 0.5/0.5, 0.67/0.33
+  and 0.33/0.67. The plain table blend walks very convincingly; the network matches it in
+  femur/tibia but not coxa, and drifts in heading (worse at 0.67/0.33 than 0.5/0.5; pure
+  forward also drifts slightly). Holding `s_gate` at tripod and mixing only the decoder was
+  equal or slightly worse. Tripod and tripod_left share timing but their timing-layer spikes
+  differ in some sub-networks.
+- **Weights sum to 1, not unit norm** [session]. `_modulate` makes `s_gate`, FiLM and
+  `b_read_gait` linear in the gait vector (no normalization anywhere; `gait_vector` passes
+  floats as-is), so sum-to-1 weights give a weighted average of the learned per-gait values.
+  0.71/0.71 scales every shared gain and bias 1.41x past training. In tables, sum-to-1 weights
+  (w, 1-w) give direction atan2(1-w, w) (0.67 left -> 63.4 deg, not 60) and stride
+  L*sqrt(w^2+(1-w)^2) (0.71L at 0.5/0.5); unit norm restores L but also scales the neutral pose
+  and foot lift by 1.41, since only the horizontal stride adds like a vector. Fix stride
+  length with its own input, not the gait-vector norm. [your runs] 0.71/0.71 network output
+  looks reasonable, but the 1.41x `b_read_gait` offsets the mean pose.
+- **Low-magnitude vectors still move slightly** [your runs: 0.1/0.1, 0.01/0.01; session sim].
+  Drive LIFs integrate sub-threshold charge. Fake N=6 CPG (tau_drive 40, decay 0.975, 10
+  spikes/burst, ISI 2): no timing spikes below s_eff ~0.117; 0.118 fires every 3rd cycle,
+  0.120 every 2nd, >=0.125 every cycle, always on the burst's last spike (~8% of the charge
+  survives the inter-burst gap). Matches the lagged, once-per-cycle or every-other-cycle
+  movement observed.
 
 ---
 
@@ -278,6 +297,10 @@ Kept because legacy runs can still train. [code]
   Publishing degrees as "pulse" pins every leg near one end of travel. Gait switching:
   `--gait_switch` none / schedule / keyboard / gesture, several at once (last writer wins).
   Offline check before touching the robot: `--no_robot --log_joints`, compared with visualize.py.
+  `--gait_mix NAME=W ...` feeds a fixed float gait vector; `--publish_table_mix` publishes the
+  same blend of gait tables at the live CPG phase instead of the network (checked equal to
+  `build_targets` to 5e-7 deg). Without `--log_joints` no new log is written and
+  `compare_gait_mix.py` silently reuses the newest old one.
 - **Sweeps.** `outputs/zsweeps/<name>/`: `runs.csv` plus `results/` (RMSE per gait, alignment
   per gait, a reconstruction + spike-carpet figure per run); `--results_only`, `--no_results`.
 - **Known bugs:** `plot_transition` always writes `transition.png`, so with several
@@ -297,8 +320,18 @@ Kept because legacy runs can still train. [code]
   as the output); condition the timing layer on discrete pattern and the decoders on continuous
   values plus pattern (a strict split is an ablation to try later; step frequency comes from the
   CPG drive, not the decoder); start with linear conditioning and add a small hypernetwork only
-  if held-out values fit poorly. First diagnostics: hold `s_gate` fixed and mix only FiLM/readout;
-  compare joint-space vs Cartesian midpoints via FK.
+  if held-out values fit poorly. Compare joint-space vs Cartesian midpoints via FK (not done).
+  Zero-shot diagonals work (see 5); the table blend is the reference to report against, with
+  robot metrics (achieved direction, heading drift, speed) per weight. Next: Change 2, discrete
+  pattern -> timing layer and readout bias; continuous (direction, stride length) plus pattern
+  -> decoders. Caveat: any mean-pose difference between directions (e.g. a different mean coxa
+  when crab walking) must then come from the continuous inputs. Rejected: per-gait readout
+  matrices (would force same-footfall gaits to share hidden spikes; the hidden layers should do
+  the interpolating). Stronger experiment: train tripod in all four directions plus ripple
+  forward and backward, then test ripple left/right zero-shot (needs Change 2; both ripple
+  footfall orders seen; real held-out ground truth exists). Also: collect the robot
+  generator's true diagonal gait to check the blend; a Cartesian generator + IK for
+  intermediate training data (separate chat).
 - **Loihi:** multiplicative gain (gamma, `s_gate`) is not a plain additive synapse; how it maps
   (e.g. a per-neuron gain or threshold set by the gait signal) is unchecked.
 - **Tests not yet run:** the seed test; shorter `--tau_max` / readout tau; the stand ablation.
