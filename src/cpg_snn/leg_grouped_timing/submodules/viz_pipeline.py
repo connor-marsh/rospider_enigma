@@ -96,7 +96,7 @@ from .plotting import (
     plot_alignment_summary, plot_drive_fanin_history, plot_drive_gates, plot_joint_gait_grid,
     plot_membranes, plot_phase_fold, plot_reconstruction, plot_routing,
     plot_taus, plot_timing_rate_history, plot_transition, publication_style,
-    resolve_gaits,
+    resolve_gaits, transition_schedule,
 )
 from .run_io import load_run
 
@@ -105,42 +105,34 @@ from .run_io import load_run
 # Visualization flows
 # ═══════════════════════════════════════════════════════════════════
 
-def _transition_pairs(spec, names):
+def _transition_seq(spec, names):
     """
-    Parse --transitions into a list of (from_index, to_index).
+    Parse --transition_seq into a list of gait indices, switched through in order.
 
-    "0>1,0>4"        explicit index pairs
-    "tripod>ripple"  names, resolved against the config's gait list
-    "chain"          0>1, 1>2, ... -- every consecutive pair
-    "all"            every ordered pair (n*(n-1) plots; use with few gaits)
+    "all"                 every gait in the config's order (default)
+    "tripod,ripple,0,3"   names or indices, comma-separated; repeats allowed
     """
     n = len(names)
-    if spec == "chain":
-        return [(i, i + 1) for i in range(n - 1)]
     if spec == "all":
-        return [(a, b) for a in range(n) for b in range(n) if a != b]
-    out = []
-    for part in spec.split(","):
-        part = part.strip()
-        if not part:
-            continue
-        if ">" not in part:
-            raise SystemExit(f"--transitions entry {part!r} is not 'from>to'")
-        a, b = (x.strip() for x in part.split(">", 1))
-        idx = []
-        for tok in (a, b):
-            if tok.isdigit():
-                i = int(tok)
-                if not 0 <= i < n:
-                    raise SystemExit(f"--transitions index {i} out of range "
-                                     f"0..{n - 1}")
-                idx.append(i)
+        out = list(range(n))
+    else:
+        out = []
+        for tok in (t.strip() for t in spec.split(",")):
+            if not tok:
+                continue
+            if tok.isdigit() and 0 <= int(tok) < n:
+                out.append(int(tok))
             elif tok in names:
-                idx.append(names.index(tok))
+                out.append(names.index(tok))
             else:
-                raise SystemExit(f"--transitions: unknown gait {tok!r}; "
+                raise SystemExit(f"--transition_seq: unknown gait {tok!r}; "
                                  f"config has {names}")
-        out.append(tuple(idx))
+    for k in range(1, len(out)):
+        if out[k] == out[k - 1]:
+            raise SystemExit(f"--transition_seq: {names[out[k]]} follows itself, "
+                             f"which is not a switch")
+    if len(out) < 2:
+        raise SystemExit("--transition_seq needs at least two gaits")
     return out
 
 
@@ -178,20 +170,42 @@ def _build_parser():
                          "but MEANINGLESS under cpg, where u can rescale it freely.")
     ap.add_argument("--gaits",     type=str, nargs="*", default=None,
                     help="Gait names to plot (default: all in the config).")
+    ap.add_argument("--timing", type=int, default=1,
+                    help="1 = the timing-layer probes: per-gait timing figures, "
+                         "cross-gait figures, taus, timing_summary*.json and "
+                         "alignment_scores*.csv. 0 = skip them all (much faster "
+                         "with --recon/--transitions only).")
     ap.add_argument("--recon", type=int, default=1,
-                    help="1 = also write recon_<gait>.png, rmse_heatmap.png and "
-                         "transition_*.png (also how an already-trained checkpoint "
-                         "gets re-plotted with a different --recon_cycles). train.py's "
-                         "end-of-run call makes them here too.")
+                    help="1 = also write recon_<gait>.png and rmse_heatmap.png "
+                         "(also how an already-trained checkpoint gets re-plotted "
+                         "with a different --recon_cycles). train.py's end-of-run "
+                         "call makes them here too.")
+    ap.add_argument("--transitions", type=int, default=1,
+                    help="1 = also write transitions.png and, for neuromod "
+                         "architectures, transitions_continuous.png.")
     ap.add_argument("--recon_cycles", type=float, default=4.0,
                     help="CPG cycles per reconstruction plot. In cycles rather "
                          "than timesteps so the plot stays readable whether "
                          "the period is 352 (real CPG) or 120 (--fake_cpg).")
-    ap.add_argument("--transitions", type=str, default="0>1",
-                    help="Which gait transitions to plot: 'from>to' pairs by "
-                         "index or name, comma-separated ('0>1,tripod>ripple'); "
-                         "'chain' for every consecutive pair; 'all' for every "
-                         "ordered pair.")
+    ap.add_argument("--transition_seq", type=str, default="all",
+                    help="Gaits switched through in transitions.png, in order: "
+                         "'all' (the config's order) or names/indices, "
+                         "comma-separated ('tripod,ripple,0').")
+    ap.add_argument("--transition_min_cycles", type=float, default=1.5,
+                    help="Shortest segment between switches, in cycles: the "
+                         "settling time each switch gets.")
+    ap.add_argument("--transition_max_cycles", type=float, default=3.0,
+                    help="Longest segment. Lengths are uniform in [min, max]; a "
+                         "range of at least one cycle spreads switches over "
+                         "every phase.")
+    ap.add_argument("--transition_seed", type=int, default=0,
+                    help="Seed for the segment lengths.")
+    ap.add_argument("--transition_ramp_cycles", type=float, default=0.5,
+                    help="Also write transitions_continuous.png: the same switches, "
+                         "but the gait vector ramps linearly to the new gait over "
+                         "this many cycles (and the targets blend the same way). "
+                         "Must be < --transition_min_cycles. 0 = skip. Neuromod "
+                         "architectures only (float gait vectors).")
     ap.add_argument("--n_cycles",   type=float, default=3.0,
                     help="Gait cycles shown on the time-axis figures.")
     ap.add_argument("--warm_cycles", type=float, default=4.0,
@@ -286,6 +300,10 @@ def run_visualization(model_dir, out_dir=None, args=None):
         args.no_pred = True
         args.no_membranes = True
         args.recon = 0
+        args.transitions = 0
+        if not args.timing:
+            raise SystemExit("--scores_only computes timing scores; it cannot be "
+                             "combined with --timing 0.")
         print("  --scores_only: skipping predictions, membranes, figures and "
               "the reconstruction.")
     if not is_best:
@@ -421,6 +439,83 @@ def run_visualization(model_dir, out_dir=None, args=None):
     cand = onsets[onsets >= warm]
     t_lo = int(cand[0]) if len(cand) else warm
     t_hi = int(min(len(spikes), t_lo + args.n_cycles * period))
+
+    # ── 2b. reconstruction + transitions ────────────────────────
+    # Before the timing probes so --timing 0 can stop right after. The figures train.py makes at
+    # the end of a run, regenerated so an already-trained model can be re-plotted (the only way to
+    # apply a new --recon_cycles to an old checkpoint). targets/valid come from
+    # data.build_targets, so they are built exactly as in training.
+    rmse = None
+    if args.recon or args.transitions:
+        print(f"\n[2b/5] " + " & ".join(
+            n for n, on in (("Reconstruction", args.recon),
+                            ("transitions", args.transitions)) if on)
+              + (f" ({args.recon_cycles:g} cycles per plot)" if args.recon else "")
+              + " ...")
+        targets, valid, _ = build_targets(phase, gait_tables, phase_zero)
+        n_joints = int(cfg_get(cfg, "n_joints", gait_tables[0].shape[1]))
+        T_all = spikes.shape[0]
+        # Mirrors main(): evaluate clear of the train/val split and of the
+        # first burst onset.
+        t_split = int(T_all * (1.0 - float(cfg_get(cfg, "val_frac", 0.15))))
+        t_eval  = max(t_split + 800, int(onsets[0]) + 800)
+        if t_eval + int(2.5 * args.recon_cycles * period) > T_all:
+            t_eval = max(int(onsets[0]) + 800,
+                         T_all - int(2.5 * args.recon_cycles * period))
+        need = int(2.5 * args.recon_cycles * period)
+        print(f"  t_eval={t_eval} of {T_all} steps "
+              f"(t_split={t_split}, first onset={int(onsets[0])}, "
+              f"window needs {need})")
+        if args.recon and t_eval + need > T_all:
+            # Better a loud warning than plots that quietly run off the end of the replay (--n_steps lengthens
+            # it; --recon_cycles shortens the window).
+            print(f"  WARNING: the replayed CPG is too short for "
+                  f"{args.recon_cycles:g} cycles at period {period:.0f} — "
+                  f"need {t_eval + need} steps, have {T_all}. Plots will be "
+                  f"truncated. Raise --n_steps or lower --recon_cycles.")
+
+        if args.recon:
+            rmse = plot_reconstruction(model, spikes, targets, valid, device,
+                                out_dir, tgt_range, t0=t_eval,
+                                gait_names=all_names, leg_cols=leg_cols,
+                                n_joints=n_joints, period=period,
+                                n_cycles=args.recon_cycles)
+
+    if args.transitions:
+        seq = _transition_seq(args.transition_seq, all_names)
+        print(f"  transitions: " + " -> ".join(all_names[g] for g in seq))
+        # Same schedule plot_transition draws (same seed), to place its window: start at
+        # t_eval if it fits before the last valid step, else as late as fits.
+        n_tr = int(transition_schedule(len(seq), period, args.transition_min_cycles,
+                                       args.transition_max_cycles,
+                                       args.transition_seed).sum())
+        last_valid = int(np.flatnonzero(valid)[-1]) + 1
+        t_tr = min(t_eval, last_valid - n_tr)
+        warm_tr = int(round(period))
+        if t_tr - warm_tr < int(onsets[0]):
+            print(f"  WARNING: the transition sequence needs {n_tr} steps plus a "
+                  f"one-cycle warm-up; the replay is too short. Raise --n_steps or "
+                  f"use fewer gaits / shorter segments.")
+        ramps = [0.0]
+        if args.transition_ramp_cycles > 0:
+            if "neuromod" in arch:
+                ramps.append(args.transition_ramp_cycles)
+            else:
+                print(f"  transitions_continuous.png skipped: {arch} takes gait "
+                      f"indices, not float gait vectors.")
+        for ramp in ramps:
+            plot_transition(model, spikes, targets, valid, device, out_dir, tgt_range,
+                            t0=max(t_tr, warm_tr), gait_names=all_names,
+                            leg_cols=leg_cols, seq=seq, period=period,
+                            min_cycles=args.transition_min_cycles,
+                            max_cycles=args.transition_max_cycles,
+                            warm_cycles=1.0, seed=args.transition_seed,
+                            ramp_cycles=ramp)
+
+    if not args.timing:
+        print(f"\n  --timing 0: skipping the timing probes, cross-gait figures and "
+              f"timing_summary/alignment_scores.\n\nDone — {out_dir.resolve()}")
+        return rmse
 
     # ── 3. per-gait probes + figures ────────────────────────────
     print("\n[3/5] Per-gait figures ...")
@@ -679,53 +774,6 @@ def run_visualization(model_dir, out_dir=None, args=None):
     if not args.scores_only:
         plot_taus(model, period, cfg, out_dir, args.dpi)
 
-    # ── 4b. reconstruction + transitions ────────────────────────
-    # The figures train.py makes at the end of a run, regenerated so an already-trained model can be
-    # re-plotted (the only way to apply a new --recon_cycles to an old checkpoint). targets/valid come
-    # from data.build_targets, so they are built exactly as in training.
-    rmse = None
-    if args.recon:
-        print(f"\n[4b/5] Reconstruction & transitions "
-              f"({args.recon_cycles:g} cycles per plot) ...")
-        targets, valid, _ = build_targets(phase, gait_tables, phase_zero)
-        n_joints = int(cfg_get(cfg, "n_joints", gait_tables[0].shape[1]))
-        T_all = spikes.shape[0]
-        # Mirrors main(): evaluate clear of the train/val split and of the
-        # first burst onset.
-        t_split = int(T_all * (1.0 - float(cfg_get(cfg, "val_frac", 0.15))))
-        t_eval  = max(t_split + 800, int(onsets[0]) + 800)
-        if t_eval + int(2.5 * args.recon_cycles * period) > T_all:
-            t_eval = max(int(onsets[0]) + 800,
-                         T_all - int(2.5 * args.recon_cycles * period))
-        need = int(2.5 * args.recon_cycles * period)
-        print(f"  t_eval={t_eval} of {T_all} steps "
-              f"(t_split={t_split}, first onset={int(onsets[0])}, "
-              f"window needs {need})")
-        if t_eval + need > T_all:
-            # Better a loud warning than plots that quietly run off the end of the replay (--n_steps lengthens
-            # it; --recon_cycles shortens the window).
-            print(f"  WARNING: the replayed CPG is too short for "
-                  f"{args.recon_cycles:g} cycles at period {period:.0f} — "
-                  f"need {t_eval + need} steps, have {T_all}. Plots will be "
-                  f"truncated. Raise --n_steps or lower --recon_cycles.")
-
-        rmse = plot_reconstruction(model, spikes, targets, valid, device,
-                            out_dir, tgt_range, t0=t_eval,
-                            gait_names=all_names, leg_cols=leg_cols,
-                            n_joints=n_joints, period=period,
-                            n_cycles=args.recon_cycles)
-
-        pairs = _transition_pairs(args.transitions, all_names)
-        print(f"  transitions: " + ", ".join(
-            f"{all_names[a]}->{all_names[b]}" for a, b in pairs))
-        for a, b in pairs:
-            plot_transition(model, spikes, targets, device, out_dir,
-                            tgt_range, t0=t_eval, gait_names=all_names,
-                            leg_cols=leg_cols, g_from=a, g_to=b,
-                            warm=int(round(2.0 * period)),
-                            n_steps=int(round(2.0 * args.recon_cycles * period)),
-                            switch_at=int(round(args.recon_cycles * period)))
-
     # ── 5. dump ─────────────────────────────────────────────────
     print(f"\n[5/5] Writing timing_summary{data_sfx}.json and "
           f"alignment_scores{data_sfx}.csv ...")
@@ -831,9 +879,15 @@ def run_publication(model_dir, out_dir=None, args=None):
 
     print("\n[2/3] Replaying the CPG ...")
     spikes = replay_cpg(cfg, args.n_steps)
-    onsets, period, _, _ = cpg_phase(spikes)
-    tables, _ = upsample_gait_tables(tables_orig, all_names,
-                                     int(round(period)), verbose=False)
+    onsets, period, phase, _ = cpg_phase(spikes)
+    # Targets are looked up by phase exactly as training builds them (gt_degrees), so the
+    # tables get training's resolution: target_rows, or before that option existed, the
+    # longest table (same fallback as run_visualization).
+    phase_zero = float(cfg_get(cfg, "phase_zero", 0.0))
+    target_rows = int(cfg_get(cfg, "target_rows",
+                              max(t.shape[0] for t in tables_orig)))
+    tables, _ = upsample_gait_tables(tables_orig, all_names, target_rows,
+                                     verbose=False)
     print(f"  period {period:.1f} steps, {spikes.shape[0]} steps replayed")
 
     print("\n[3/3] Figures ...")
@@ -841,11 +895,13 @@ def run_publication(model_dir, out_dir=None, args=None):
         fig_reconstruction(model, spikes, tables, device, tgt_range,
                            all_names, leg_cols, period, out_dir,
                            gaits=_split(args.pub_recon_gaits),
-                           n_cycles=args.pub_cycles)
+                           n_cycles=args.pub_cycles,
+                           phase=phase, phase_zero=phase_zero)
         fig_transitions(model, spikes, tables, device, tgt_range,
                         all_names, leg_cols, period, out_dir,
                         sequence=_split(args.pub_transition_seq),
-                        cycles_per_gait=args.pub_cycles_per_gait)
+                        cycles_per_gait=args.pub_cycles_per_gait,
+                        phase=phase, phase_zero=phase_zero)
         fig_training_curves(model_dir, out_dir)
         for nm in _split(args.pub_align_gaits) or [all_names[0]]:
             gi = resolve_gaits([nm], all_names, "--pub_align_gaits")[0]

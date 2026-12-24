@@ -32,7 +32,7 @@ import matplotlib.gridspec as gridspec
 
 from .analysis import (
     circ_diff, circular_stats, drive_channels, drive_report,
-    drive_spike_report, fundamental_phase, unit_train,
+    drive_spike_report, fundamental_phase, gt_degrees, unit_train,
 )
 from .common import cfg_get, joint_type_names, out_path
 from .cpg import spike_bursts
@@ -161,43 +161,120 @@ def plot_reconstruction(model, spikes, targets, valid, device,
     return rmse
 
 
+def transition_schedule(n_seg, period, min_cycles, max_cycles, seed):
+    """Segment lengths in steps, each uniform in [min_cycles, max_cycles] periods and
+    independent of the CPG, so switches land at arbitrary phases (as in training's
+    StreamSampler). min_cycles is the settling time every switch gets."""
+    rng = np.random.default_rng(seed)
+    lo, hi = min_cycles * period, max_cycles * period
+    return np.round(rng.uniform(lo, hi, n_seg)).astype(int)
+
+
 @torch.no_grad()
-def plot_transition(model, spikes, targets, device, out_dir, tgt_range,
-                    t0, gait_names, leg_cols, g_from=0, g_to=1, warm=600,
-                    n_steps=1400, switch_at=600):
-    """See plot_reconstruction's docstring for why gait_names/leg_cols are
-    required parameters rather than module globals."""
+def plot_transition(model, spikes, targets, valid, device, out_dir, tgt_range,
+                    t0, gait_names, leg_cols, seq, period, min_cycles=1.0,
+                    max_cycles=2.0, warm_cycles=1.0, seed=0, legs=(0, 1),
+                    ramp_cycles=0.0):
+    """
+    One continuous run through the gaits in `seq`, switching after random segment lengths
+    (see transition_schedule), never resetting state. One axis per joint of each leg in
+    `legs`. Targets are `targets` from build_targets (normalized), switched with the gait,
+    so they are exactly training's. `warm_cycles` of free run from zero state precede t0 and
+    are not drawn (training excludes one cycle after a reset from the loss).
+
+    ramp_cycles > 0 replaces each instant switch with a linear ramp of the gait vector,
+    from the old gait's one-hot to the new one's over that many cycles starting at the
+    switch, and blends the two gaits' targets with the same weights (the table blend).
+    Needs a model that takes float gait vectors (neuromod). Saved as
+    transitions_continuous.png; the same seed gives the same switch times as
+    transitions.png.
+
+    See plot_reconstruction's docstring for why gait_names/leg_cols are required
+    parameters rather than module globals.
+    """
     lo, hi = tgt_range
     scale, shift = (hi - lo) / 2.0, (hi + lo) / 2.0
+    warm = int(round(warm_cycles * period))
+    lens = transition_schedule(len(seq), period, min_cycles, max_cycles, seed)
+    starts = np.r_[0, np.cumsum(lens)[:-1]]
+    n_steps = int(lens.sum())
+    ramp = int(round(ramp_cycles * period))
+    if ramp > 0 and ramp_cycles >= min_cycles:
+        raise SystemExit(f"plot_transition: ramp of {ramp_cycles:g} cycles must be "
+                         f"shorter than the shortest segment ({min_cycles:g} cycles).")
+    if t0 - warm < 0 or t0 + n_steps > spikes.shape[0]:
+        raise SystemExit(f"plot_transition: window [{t0 - warm}, {t0 + n_steps}) does not "
+                         f"fit the {spikes.shape[0]}-step replay. Raise --n_steps.")
+    if not np.asarray(valid[t0:t0 + n_steps]).all():
+        print("    WARNING: part of the transition window is outside the defined CPG "
+              "phase; its targets there are not meaningful. Raise --n_steps.")
+
+    seg_of_step = np.repeat(np.arange(len(seq)), lens)
+    g_of_step = np.asarray(seq)[seg_of_step]
     model.eval()
-    L = warm + n_steps
     x = torch.tensor(spikes[t0 - warm:t0 + n_steps]).unsqueeze(1).to(device)
-    gg = torch.full((L, 1), g_from, dtype=torch.long, device=device)
-    gg[warm + switch_at:] = g_to
+    tsteps = np.arange(t0, t0 + n_steps)
+    if ramp > 0:
+        # W[t, g]: weight of gait g at plotted step t; one-hot except inside a ramp.
+        n_vec = int(model.max_gaits)
+        W = np.zeros((n_steps, n_vec), dtype=np.float32)
+        W[np.arange(n_steps), g_of_step] = 1.0
+        for k in range(1, len(seq)):
+            a = starts[k]
+            alpha = np.arange(1, ramp + 1, dtype=np.float32) / ramp   # reaches 1 at the end
+            W[a:a + ramp] = 0.0
+            W[a:a + ramp, seq[k - 1]] = 1.0 - alpha
+            W[a:a + ramp, seq[k]] = alpha
+        Wf = np.concatenate([np.eye(n_vec, dtype=np.float32)[[seq[0]] * warm], W])
+        gg = torch.from_numpy(Wf).unsqueeze(1).to(device)              # (L, 1, max_gaits)
+        G = targets.shape[0]
+        true = np.einsum("tg,gtj->tj", W[:, :G], targets[:, tsteps]) * scale + shift
+    else:
+        gg = torch.empty((warm + n_steps, 1), dtype=torch.long, device=device)
+        gg[:warm] = int(seq[0])
+        gg[warm:, 0] = torch.as_tensor(g_of_step, device=device)
+        true = targets[g_of_step, tsteps] * scale + shift
     pred, _ = model(x, gg)
     pred = pred[warm:, 0].cpu().numpy() * scale + shift
 
-    true = np.where(
-        (np.arange(n_steps) < switch_at)[:, None],
-        targets[g_from, t0:t0 + n_steps],
-        targets[g_to,   t0:t0 + n_steps]) * scale + shift
+    cols = [c for l in legs for c in leg_cols[l]]
+    names = [f"leg{l} {jn}" for l in legs
+             for jn in joint_type_names(len(leg_cols[l]))]
+    how = f"{ramp_cycles:g}-cycle ramps" if ramp > 0 else "instant switches"
+    print(f"    {len(seq) - 1} switches ({how}), segments {min_cycles:g}-{max_cycles:g} "
+          f"cycles (seed {seed}); RMSE over the first cycle after each switch, these "
+          f"joints:")
+    one = int(round(period))
+    for k in range(1, len(seq)):
+        a = starts[k]
+        b = min(a + one, n_steps)
+        e = float(np.sqrt(np.mean((pred[a:b][:, cols] - true[a:b][:, cols]) ** 2)))
+        print(f"      {gait_names[seq[k - 1]]:>14} -> {gait_names[seq[k]]:<14} at cycle "
+              f"{a / period:5.2f}   RMSE {e:5.2f} deg")
 
-    n_legs = len(leg_cols)
-    fig, axes = plt.subplots(n_legs, 1, figsize=(14, 2.2 * n_legs), sharex=True,
+    t = np.arange(n_steps) / period
+    fig, axes = plt.subplots(len(cols), 1, figsize=(16, 1.9 * len(cols)), sharex=True,
                              squeeze=False)
     axes = axes[:, 0]
-    for l in range(n_legs):
-        col = leg_cols[l][0]
-        axes[l].plot(true[:, col], color="#457b9d", lw=1.8, label="GT")
-        axes[l].plot(pred[:, col], color="#e63946", lw=1.4, ls="--", label="pred")
-        axes[l].axvline(switch_at, color="k", lw=1.5, ls="-.")
-        axes[l].set_ylabel(f"leg{l} c{col} (deg)"); axes[l].grid(alpha=0.25)
-        axes[l].legend(fontsize=7)
-    axes[-1].set_xlabel("timestep")
-    plt.suptitle(f"Gait switch {gait_names[g_from]} -> {gait_names[g_to]} "
-                 f"at t={switch_at}", fontweight="bold")
+    for ax, col, nm in zip(axes, cols, names):
+        ax.plot(t, true[:, col], color="#457b9d", lw=1.8, label="GT")
+        ax.plot(t, pred[:, col], color="#e63946", lw=1.4, ls="--", label="pred")
+        for a in starts[1:]:
+            ax.axvline(a / period, color="k", lw=1.2, ls="-.")
+            if ramp > 0:
+                ax.axvspan(a / period, (a + ramp) / period, color="0.85", lw=0)
+        ax.set_ylabel(f"{nm}\nc{col} (deg)", fontsize=8)
+        ax.grid(alpha=0.25)
+    axes[0].legend(fontsize=7, loc="upper right")
+    for k, g in enumerate(seq):
+        axes[0].annotate(gait_names[g], xy=((starts[k] + lens[k] / 2) / period, 1.02),
+                         xycoords=("data", "axes fraction"), ha="center", va="bottom",
+                         fontsize=8, fontweight="bold")
+    axes[-1].set_xlabel("CPG cycles")
+    plt.suptitle(f"Gait switches at random phases ({len(seq) - 1} switches, {how}, "
+                 f"segments {min_cycles:g}-{max_cycles:g} cycles)", fontweight="bold")
     plt.tight_layout()
-    p = out_path(out_dir, "transition.png")
+    p = out_path(out_dir, "transitions_continuous.png" if ramp > 0 else "transitions.png")
     plt.savefig(p, dpi=140); plt.close()
     print(f"    [saved] {p}")
 
@@ -1415,7 +1492,8 @@ def resolve_joints(pairs, leg_cols, label):
 
 def fig_reconstruction(model, spikes, gait_tables, device, tgt_range,
                        gait_names, leg_cols, period, out_dir,
-                       gaits=None, joints=None, n_cycles=3.0, warm_cycles=2.0):
+                       gaits=None, joints=None, n_cycles=3.0, warm_cycles=2.0,
+                       phase=None, phase_zero=0.0):
     """
     Rows are joints, columns are gaits -- the transpose of the diagnostic
     recon, which puts one gait per file with every joint stacked.
@@ -1432,6 +1510,7 @@ def fig_reconstruction(model, spikes, gait_tables, device, tgt_range,
                         "--pub_recon_joints")
     warm = int(round(warm_cycles * period))
     n = int(round(n_cycles * period))
+    ph_win = _target_phase(phase, warm, n, "fig_reconstruction")
 
     # One free-run per gait, reused down its column.
     preds, gts = {}, {}
@@ -1439,9 +1518,8 @@ def fig_reconstruction(model, spikes, gait_tables, device, tgt_range,
         pred, _ = predict_and_membranes(model, spikes[:warm + n], g, device,
                                         warm, tgt_range, keep_membranes=False)
         preds[g] = pred[-n:]
-        tb = gait_tables[g]
-        rows = (np.arange(n) % tb.shape[0]).astype(int)
-        gts[g] = tb[rows]
+        # Same lookup as training's targets (phase from neuron-0 onsets, + phase_zero).
+        gts[g] = gt_degrees(gait_tables, ph_win, g, phase_zero)
 
     R, C = len(jc), len(gi)
     fig, axes = plt.subplots(R, C, figsize=(3.4 * C, 2.16 * R),
@@ -1486,7 +1564,7 @@ def fig_reconstruction(model, spikes, gait_tables, device, tgt_range,
 def fig_transitions(model, spikes, gait_tables, device, tgt_range,
                     gait_names, leg_cols, period, out_dir,
                     sequence=None, joints=None, cycles_per_gait=2.0,
-                    warm_cycles=2.0):
+                    warm_cycles=2.0, phase=None, phase_zero=0.0):
     """
     One continuous free run through a sequence of gaits, switching every
     `cycles_per_gait` cycles. Unlike the diagnostic transition plot this
@@ -1507,6 +1585,7 @@ def fig_transitions(model, spikes, gait_tables, device, tgt_range,
             f"the replayed CPG is {spikes.shape[0]} steps but this figure "
             f"needs {warm + total} ({len(seq)} gaits x {cycles_per_gait:g} "
             f"cycles + {warm_cycles:g} warm). Raise --n_steps.")
+    ph_win = _target_phase(phase, warm, total, "fig_transitions")
 
     lo, hi = tgt_range
     scale, shift = (hi - lo) / 2.0, (hi + lo) / 2.0
@@ -1536,15 +1615,17 @@ def fig_transitions(model, spikes, gait_tables, device, tgt_range,
     axes = [a[0] for a in axes]
     t = np.arange(total) / period
     sw = [i * seg / period for i in range(1, len(seq))]
+    # Same lookup as training's targets, per gait, then each step takes its own gait's.
+    gt_all = {g: gt_degrees(gait_tables, ph_win, g, phase_zero) for g in set(seq)}
 
     for r, (col, jname) in enumerate(jc):
         ax = axes[r]
         # Target for the gait active at each step, so the reference is
         # piecewise and the discontinuity at a switch is visible.
         tgt = np.empty(total, np.float32)
-        for i in range(total):
-            tb = gait_tables[gait_of_step[i]]
-            tgt[i] = tb[i % tb.shape[0], col]
+        for g in set(seq):
+            m = gait_of_step == g
+            tgt[m] = gt_all[g][m, col]
         ax.plot(t, tgt, color=GT_C, lw=1.6, label="Target")
         ax.plot(t, out[:, col], color=PRED_C, lw=1.7, ls="--",
                 label="Prediction")
@@ -1574,6 +1655,19 @@ def fig_transitions(model, spikes, gait_tables, device, tgt_range,
     fig.subplots_adjust(top=0.855)
     fig.suptitle("Gait transitions during continuous operation", y=0.952)
     _save(fig, out_dir, "transitions")
+
+
+def _target_phase(phase, start, n, who):
+    """phase[start:start+n], checked defined everywhere: gt_degrees reads a NaN phase
+    as 0, which would silently draw row 0 outside the first-to-last-onset range."""
+    if phase is None:
+        raise TypeError(f"{who} needs phase= (from cpg_phase) to build its targets")
+    ph = np.asarray(phase[start:start + n], dtype=np.float64)
+    if len(ph) < n or np.isnan(ph).any():
+        raise SystemExit(f"{who}: the CPG phase is undefined in part of the plotted "
+                         f"window (it is only defined between the first and last "
+                         f"neuron-0 burst onsets). Raise --n_steps.")
+    return ph
 
 
 # ═══════════════════════════════════════════════════════════════════
