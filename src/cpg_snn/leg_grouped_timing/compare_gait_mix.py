@@ -32,7 +32,7 @@ from matplotlib.figure import Figure
 # silent no-op. Resolve this machine's default (GUI) backend first and restore it after.
 _DEFAULT_BACKEND = matplotlib.get_backend()
 
-from submodules.common import cfg_get, in_path, joint_type_names, outputs_path
+from submodules.common import cfg_get, find_run_dir, in_path, joint_type_names, outputs_path
 from submodules.cpg import cpg_phase
 from submodules.data import build_targets, load_gait_tables, upsample_gait_tables
 
@@ -45,7 +45,9 @@ this_file_dir = os.path.dirname(os.path.abspath(__file__))
 def build_parser():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("--model_dir", type=str, default="",
-                    help="Resolved as outputs/<model_dir>, same as inference.py.")
+                    help="Resolved as outputs/<model_dir>, or as "
+                         "outputs/<phase>/<model_dir> if only that exists; same as "
+                         "inference.py.")
     ap.add_argument("--cfg", type=str, default="cpg_lif_snn_config.json")
     ap.add_argument("--log", type=str, default=None,
                     help="Log file name in outputs/<model_dir>/inference_logs/. "
@@ -97,7 +99,7 @@ def main():
         print(f"  NOTE: weights sum to {w.sum():g}, not 1. The mix is taken as given "
               f"(not renormalized), matching what the gait vector fed the model.")
 
-    model_dir = outputs_path(this_file_dir, args.model_dir)
+    model_dir = find_run_dir(this_file_dir, args.model_dir)
     cfg_path = in_path(model_dir, args.cfg)
     cfg = json.loads(Path(cfg_path).read_text())
 

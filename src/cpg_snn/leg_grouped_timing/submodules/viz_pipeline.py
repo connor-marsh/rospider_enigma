@@ -142,8 +142,10 @@ def _build_parser():
                     "publication figures with --publication.")
     ap.add_argument("--model_dir", type=str, default="",
                     help="Directory holding the checkpoint and config, "
-                         "resolved as outputs/<model_dir> — e.g. --model_dir "
-                         "test1 reads from outputs/test1. Default '' means "
+                         "resolved as outputs/<model_dir>, or as "
+                         "outputs/<phase>/<model_dir> if only that exists "
+                         "(common.find_run_dir) — e.g. --model_dir test1 reads "
+                         "outputs/6_neuromod_grouped/test1. Default '' means "
                          "outputs/ itself.")
     ap.add_argument("--ckpt",      type=str, default="best_model.pt",
                     help="Checkpoint in the run's model/ folder: best_model.pt "

@@ -1,5 +1,5 @@
 """
-Shared utilities: the project folder, output routing (outputs/<run>/<category>/...), run-config lookups (cfg_get), the grouped-arch test (is_grouped), JSON helpers, git info and joint names.
+Shared utilities: the project folder, output routing (outputs/<phase>/<run>/<category>/...), run-config lookups (cfg_get), the grouped-arch test (is_grouped), JSON helpers, git info and joint names.
 """
 
 import math
@@ -131,6 +131,65 @@ def outputs_path(this_file_dir, rel=""):
     rel="" resolves to outputs itself.
     """
     return Path(this_file_dir, "outputs", rel) if rel else Path(this_file_dir, "outputs")
+
+
+# Project phases: each run is filed under outputs/<phase>/<run>. Checked in order, first match
+# wins; each rule gets (arch, drive_source, model) as recorded in a config (model is the config's
+# top-level "model" string, which old configs without "arch" still have). To add a phase, append
+# a row whose rule matches only the new runs. sort_outputs.py files existing runs by this table.
+def _is_timing_grouped(arch, model):
+    return arch == "timing_grouped" or model == "cpg_lif_timing_grouped"
+
+
+RUN_PHASES = (
+    ("1_leggrouped_permutation", lambda a, d, m: m == "cpg_lif_leggrouped_stateful"),
+    ("2_dense",                  lambda a, d, m: a == "dense" or m == "cpg_lif_dense_stateful"),
+    # drive_source did not exist before the cpg drives; the learned timing layer is what ran.
+    ("3_timing_grouped_og",      lambda a, d, m: _is_timing_grouped(a, m) and d in (None, "timing")),
+    ("4_cpg_drive",              lambda a, d, m: _is_timing_grouped(a, m) and d == "cpg"),
+    ("5_cpg_lif_drive",          lambda a, d, m: _is_timing_grouped(a, m) and d == "cpg_lif"),
+    ("6_neuromod_grouped",       lambda a, d, m: a == "neuromod_grouped"
+                                                 or m == "cpg_lif_neuromod_grouped"),
+)
+PHASE_DIRS = tuple(name for name, _ in RUN_PHASES)
+
+
+def run_phase(arch, drive_source, model=None):
+    """The phase folder name for a run, or None if no rule matches."""
+    for name, rule in RUN_PHASES:
+        if rule(arch, drive_source, model):
+            return name
+    return None
+
+
+def run_out_dir(this_file_dir, rel, arch, drive_source):
+    """Where a new training run writes: outputs/<phase>/<rel>. Left as outputs/<rel> when rel is
+    '' (outputs/ itself), absolute, already starts with a phase folder or zsweeps/ (sweep.py
+    places its own runs), or no phase rule matches.
+    """
+    if not rel or Path(rel).is_absolute():
+        return outputs_path(this_file_dir, rel)
+    first = Path(rel).parts[0]
+    phase = run_phase(arch, drive_source)
+    if first in PHASE_DIRS or first == "zsweeps" or phase is None:
+        return outputs_path(this_file_dir, rel)
+    return outputs_path(this_file_dir, str(Path(phase, rel)))
+
+
+def find_run_dir(this_file_dir, rel):
+    """Where an existing run is: outputs/<rel> if it exists (unsorted runs, explicit phase paths,
+    sweeps), else the one phase folder holding <rel>. Several matches is an error; none returns
+    outputs/<rel> so the caller's not-found message names the plain path.
+    """
+    plain = outputs_path(this_file_dir, rel)
+    if not rel or plain.exists() or Path(rel).is_absolute():
+        return plain
+    hits = [p for p in (outputs_path(this_file_dir, str(Path(ph, rel))) for ph in PHASE_DIRS)
+            if p.exists()]
+    if len(hits) > 1:
+        raise SystemExit(f"'{rel}' exists in several phase folders: "
+                         + ", ".join(str(h) for h in hits) + ". Pass the phase folder too.")
+    return hits[0] if hits else plain
 
 
 # ═══════════════════════════════════════════════════════════════════

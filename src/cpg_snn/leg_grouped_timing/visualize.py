@@ -9,7 +9,7 @@ submodules/plotting.py.
 Usage
 -----
     python visualize.py                       # reads outputs/, writes into it
-    python visualize.py --model_dir outputs/run7
+    python visualize.py --model_dir run7      # outputs/run7, else outputs/<phase>/run7
     python visualize.py --ckpt epoch100.pt    # another snapshot -> viz_epoch100/
     python visualize.py --scores_only         # alignment scores only, no figures
     python visualize.py --drive_metric spikes # cpg_lif: exact spike counts
@@ -23,7 +23,7 @@ Publication mode
 """
 import os
 
-from submodules.common import outputs_path
+from submodules.common import find_run_dir, outputs_path
 from submodules.viz_pipeline import build_parser, run_publication, run_visualization
 
 this_file_dir = os.path.dirname(os.path.abspath(__file__))
@@ -31,7 +31,8 @@ this_file_dir = os.path.dirname(os.path.abspath(__file__))
 
 def main():
     args = build_parser().parse_args()
-    model_dir = outputs_path(this_file_dir, args.model_dir)
+    # A bare run name is also looked up in the phase folders (outputs/<phase>/<run>).
+    model_dir = find_run_dir(this_file_dir, args.model_dir)
     out_dir = None if args.out_dir is None else outputs_path(this_file_dir, args.out_dir)
     (run_publication if args.publication else run_visualization)(model_dir, out_dir, args)
 

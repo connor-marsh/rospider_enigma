@@ -14,7 +14,7 @@ import numpy as np
 import torch
 
 from .analysis import drive_report, drive_spike_report, timing_report
-from .common import PROJECT_DIR, in_path, is_grouped, outputs_path
+from .common import PROJECT_DIR, in_path, is_grouped, run_out_dir
 from .cpg import CPG_PARAMS, analyse_cpg, cpg_spike_stats, cycle_phase, run_cpg
 from .data import (
     GAIT_FILES_BY_N, build_partition, build_targets, build_timing_map,
@@ -59,10 +59,12 @@ def setup(args, run):
     rng = np.random.default_rng(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     this_file_dir = PROJECT_DIR
-    out_dir = outputs_path(this_file_dir, args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    # Arch options first: the phase folder depends on arch and drive_source.
+    _resolve_arch_args(args)
+    out_dir = run_out_dir(this_file_dir, args.out_dir, args.arch, args.drive_source)
+    out_dir.mkdir(parents=True, exist_ok=True)
     print(f"Device : {device}\nOutput : {out_dir.resolve()}")
     print(f"Arch   : {args.arch}\n")
-    _resolve_arch_args(args)
     # Unset (None) penalty schedule -> fractions of --epochs. Resolved in args itself, before the
     # config is written, so the config records the numbers actually used (and every reader of
     # args.lambda_hold / lambda_warmup sees an int).

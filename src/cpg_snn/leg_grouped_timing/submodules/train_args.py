@@ -428,7 +428,9 @@ def build_parser():
     ap.add_argument("--dry_run",   action="store_true",
                     help="Build data + diagnostics, skip training.")
     ap.add_argument("--out_dir",   type=str, default="",
-                    help="Resolved as outputs/<out_dir> — e.g. --out_dir "
-                         "test1 writes to outputs/test1. Default '' means "
-                         "outputs/ itself.")
+                    help="Resolved as outputs/<phase>/<out_dir>, the phase from "
+                         "--arch and --drive_source (common.RUN_PHASES) — e.g. "
+                         "--out_dir test1 writes to outputs/6_neuromod_grouped/test1. "
+                         "A path starting with a phase folder or zsweeps/ is used "
+                         "as given under outputs/. Default '' means outputs/ itself.")
     return ap

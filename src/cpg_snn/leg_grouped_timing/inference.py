@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from submodules.common import cfg_get, outputs_path
+from submodules.common import cfg_get, find_run_dir
 from submodules.cpg import LIFCPGStepper
 from submodules.run_io import load_run
 
@@ -810,7 +810,8 @@ def main():
     ap = argparse.ArgumentParser(
         description="CPG-SNN inference on the robot (PyTorch)")
     ap.add_argument("--model_dir", type=str, default="",
-                    help="Resolved as outputs/<model_dir>, same as "
+                    help="Resolved as outputs/<model_dir>, or as "
+                         "outputs/<phase>/<model_dir> if only that exists; same as "
                          "visualize.py. Default '' = outputs/ itself.")
     ap.add_argument("--ckpt", type=str, default="best_model.pt")
     ap.add_argument("--cfg",  type=str, default="cpg_lif_snn_config.json")
@@ -936,7 +937,7 @@ def main():
     device = torch.device(args.device if args.device else
                           ("cuda" if torch.cuda.is_available() else "cpu"))
     this_dir = Path(__file__).resolve().parent
-    model_dir = outputs_path(str(this_dir), args.model_dir)
+    model_dir = find_run_dir(str(this_dir), args.model_dir)
     print(f"Device : {device}\nModel  : {model_dir}\n")
 
     print("[1/3] Loading checkpoint + config ...")
