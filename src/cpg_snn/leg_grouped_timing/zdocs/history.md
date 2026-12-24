@@ -7,6 +7,52 @@ and "not recorded" means the search did not show it, not that nothing happened.
 
 ---
 
+## 2026-12-24: Sorting outputs into project phases
+
+**Done**
+- `sort_outputs.py`: lists every run in `outputs/` with its phase and the config values that
+  decided it; `--sort` moves runs into `outputs/<phase>/<run>`. Skips `EXCLUDE`
+  (`neuromod_grouped_switching`, `zsweeps`) and non-run folders; leaves unclassifiable runs in
+  place as `unsorted`; re-checks runs already in phase folders; never overwrites. One-off:
+  you ran it, then deleted it.
+- Phase table `RUN_PHASES` in `common.py` (first match wins; add a row for a new phase):
+  `1_leggrouped_permutation` (model `cpg_lif_leggrouped_stateful`), `2_dense`,
+  `3_timing_grouped_og` (timing_grouped, drive_source `timing` or not recorded; includes the
+  shared-router runs), `4_cpg_drive`, `5_cpg_lif_drive`, `6_neuromod_grouped`.
+- New training runs write to `outputs/<phase>/<out_dir>` (`run_out_dir`); `--out_dir` starting
+  with a phase folder or `zsweeps/`, empty, or matching no rule is used as given.
+  `setup` now resolves arch args before making the folder.
+- `visualize.py`, `inference.py`, `compare_gait_mix.py` find runs with `find_run_dir`: the plain
+  `outputs/<name>` first, else the one phase folder holding it (several = error).
+- Help texts updated (train_args `--out_dir`, viz_pipeline / inference / compare_gait_mix
+  `--model_dir`); fixed the `visualize.py` usage example `--model_dir outputs/run7`.
+- Docs: FILES.md (new common names, outputs layout); notes.md §7 "Outputs layout".
+
+**Files changed**
+DELIVERED: compare_gait_mix.py 78e8716346c1, inference.py 120843010cfd, submodules/viz_pipeline.py e1c794e4f5e6, visualize.py 173f8997b6fb, submodules/common.py b4040b0f2150, submodules/train_pipeline.py 29a63a52c55b, submodules/train_args.py 92e404ccc48b, sort_outputs.py bd763cb3fc4f (since deleted), docs/notes.md 1309b37ea006, docs/FILES.md ea1b36769da5, docs/history.md (this file)
+
+**Results / measurements**
+- Config survey (your one-liner): every run in leg_grouped_timing has a `model` string;
+  `drive_source` is not at the top level (it lives in `model_detail` / `args`).
+  `recurrence`, `no_reccurence`, `remove_groupings` are `cpg_lif_leggrouped_stateful`,
+  config_version 2, no `arch`. Router runs: `hexapod_cluster_timing`, `hexapod_timing_with_hidden`.
+- Path helpers and sorter tested on mock outputs folders (no torch in sandbox; train/visualize
+  not run end to end).
+
+**Decisions**
+- Phase from config values, not run names; shared-router runs stay in og timing.
+- BDF-CPG runs live outside leg_grouped_timing; out of scope.
+- No opt-out flag for phase routing; a phase-folder or zsweeps/ prefix bypasses it.
+
+**Open threads / next**
+- `neuromod_grouped_switching` was excluded from sorting and stays at the top level;
+  restarting it with the new code would put it in `6_neuromod_grouped/`.
+- `common.py`'s RUN_PHASES comment still mentions sort_outputs.py.
+- notes.md §7 "Known bugs" (`plot_transition` overwriting `transition.png`) is obsolete since
+  the transitions rewrite; drop it in a later notes update.
+
+---
+
 ## 2026-12-15 (started ~2026-11-17): neuromod_grouped arch, stand alignment n/a, robot units fix
 
 **Done**

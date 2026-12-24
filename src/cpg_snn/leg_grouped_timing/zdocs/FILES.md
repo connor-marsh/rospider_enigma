@@ -32,7 +32,7 @@ one file only affects the files that import it.
 
 ## Main names per module
 
-- **common**: `json_safe`, `git_info`, `route_subdir`, `out_path`, `in_path`, `joint_type_names`, `outputs_path`, `cfg_get`, `is_grouped`
+- **common**: `json_safe`, `git_info`, `route_subdir`, `out_path`, `in_path`, `joint_type_names`, `outputs_path`, `RUN_PHASES`, `PHASE_DIRS`, `run_phase`, `run_out_dir`, `find_run_dir`, `cfg_get`, `is_grouped`
 - **cpg**: `cpg_weight_matrix`, `LIFGeneralArray`, `BurstingLIF`, `LIFCPGStepper`, `run_cpg`, `detect_burst_threshold`, `burst_onsets`, `analyse_cpg`, `cycle_phase`, `cpg_spike_stats`, `replay_cpg`, `cpg_phase`, `spike_bursts`
 - **data**: `build_group_cols`, `build_partition`, `build_timing_map`, `load_gait_tables`, `default_leg_layout`, `upsample_gait_tables`, `build_targets`, `joint_demand`
 - **model**: `spike_fn`, `init_beta_logit`, `DenseSNN`, `TimingGroupedSNN_Legacy`, `NeuromodGroupedSNN`, `SingleStepONNX`, `SingleStepONNXTiming`, `grad_blocks`
@@ -53,7 +53,8 @@ one file only affects the files that import it.
   here (one hash per tracked .py/.md file in this folder). Enabled once with
   `git config core.hooksPath src/cpg_snn/leg_grouped_timing/.githooks`.
 - `project_manifest.txt`: gitignored; upload it to the project with the code files.
-- `outputs/`: training runs and `zsweeps/` (gitignored).
+- `outputs/`: training runs, filed as `outputs/<phase>/<run>` (phases in `common.RUN_PHASES`),
+  and `zsweeps/` (gitignored).
 - the gait CSV folder, resolved from `--gaits_dir` (default `../gaits`).
 
 ## Which files a task needs

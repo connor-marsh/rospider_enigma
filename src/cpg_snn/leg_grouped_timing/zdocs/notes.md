@@ -303,6 +303,13 @@ Kept because legacy runs can still train. [code]
   `compare_gait_mix.py` silently reuses the newest old one.
 - **Sweeps.** `outputs/zsweeps/<name>/`: `runs.csv` plus `results/` (RMSE per gait, alignment
   per gait, a reconstruction + spike-carpet figure per run); `--results_only`, `--no_results`.
+- **Outputs layout.** Runs are filed as `outputs/<phase>/<run>` by `common.RUN_PHASES`
+  (rules on arch, drive_source and the config's `model` string; first match wins; add a row for
+  a new phase). train.py writes there unless `--out_dir` starts with a phase folder or
+  `zsweeps/`. visualize.py, inference.py and compare_gait_mix.py take a bare run name and look
+  in `outputs/<name>` first, then the phase folders (a name in two phases is an error).
+  Existing runs were filed once by a since-deleted `sort_outputs.py`; their configs still
+  record the old `run.out_dir` (not used to load).
 - **Known bugs:** `plot_transition` always writes `transition.png`, so with several
   `--transitions` pairs only the last survives.
 - **Bugs worth remembering:** the `cpg` branch once rebound `C` (output columns) to the CPG
