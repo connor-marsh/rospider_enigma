@@ -1692,7 +1692,8 @@ def _spike_blocks(train, period, max_gap=2):
 
 def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
                          gait_names, leg_cols, period, onsets, out_dir,
-                         gait, n_cycles=3.0, warm_cycles=2.0, dense=False):
+                         gait, n_cycles=3.0, warm_cycles=2.0, dense=False,
+                         raster=True):
     """
     One row per leg, that leg's joints overlaid and each scaled to its OWN
     range so a 5-degree tibia adjustment is as visible as a 60-degree coxa
@@ -1704,8 +1705,16 @@ def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
     SUB-NETWORK: its C drive-LIF units collapsed into one effective timing
     neuron, every active channel drawn, alpha by spike share and color by
     channel -- the same rule, via the same functions, as the diagnostic
-    timing-alignment plot in visualize.py. Each joint's rug shows its
-    sub-network's lane.
+    timing-alignment plot in visualize.py. A channel's color is its CPG
+    raster color (cpg / cpg_lif only; the legacy timing layer's units are not
+    CPG channels and keep TIMING_COLORS). Each joint's rug shows its
+    sub-network's lane: under per_leg decoders colored by CPG channel like
+    the raster; under per_joint decoders each rug is one color, its joint's
+    trace color, since three channel-colored rugs under three joint-colored
+    traces read as two clashing codes.
+
+    raster=False drops the timing raster. With dense=False the figure is
+    saved both ways, the second as timing_alignment_noraster_<gait>.
 
     dense=True draws the same figure as dense_timing_alignment_<gait>: raster
     lanes colored per LEG, carpets in their joint's trace color, and spikes merged
@@ -1782,19 +1791,25 @@ def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
     n_cpg = cpg.shape[1]
     jnames = joint_type_names(len(leg_cols[0]))
     owner = {c: g for g, cols in enumerate(model.group_cols) for c in cols}
+    # Decoder shape from the model itself: per_joint means every sub-network
+    # owns exactly one output column.
+    per_joint = all(len(cols) == 1 for cols in model.group_cols)
 
     L = len(leg_cols)
-    fig = plt.figure(figsize=(13.0, 2.4 + 1.72 * L))
-    gs = gridspec.GridSpec(2 + L, 1, height_ratios=[0.9, 0.9] + [1.6] * L,
+    n_top = 2 if raster else 1
+    fig = plt.figure(figsize=(13.0, (2.4 if raster else 1.65) + 1.72 * L))
+    gs = gridspec.GridSpec(n_top + L, 1,
+                           height_ratios=[0.9] * n_top + [1.6] * L,
                            hspace=0.18, left=0.075, right=0.985,
                            top=0.944, bottom=0.085)
     ax_cpg = fig.add_subplot(gs[0])
-    ax_tim = fig.add_subplot(gs[1], sharex=ax_cpg)
-    ax_leg = [fig.add_subplot(gs[2 + i], sharex=ax_cpg) for i in range(L)]
+    ax_tim = fig.add_subplot(gs[1], sharex=ax_cpg) if raster else None
+    ax_leg = [fig.add_subplot(gs[n_top + i], sharex=ax_cpg) for i in range(L)]
+    top_axes = [ax_cpg] + ([ax_tim] if raster else [])
     # sharex= does NOT hide inner tick labels the way plt.subplots(sharex=True)
     # does, so without this every row prints its own x labels across the panel
     # above it.
-    for a in [ax_cpg, ax_tim] + ax_leg[:-1]:
+    for a in top_axes + ax_leg[:-1]:
         a.tick_params(labelbottom=False)
     t = np.arange(n) / period
 
@@ -1807,6 +1822,11 @@ def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
             ax.axvline(o, color="0.45", lw=1.0, ls="--", alpha=0.7, zorder=0)
 
     cmap = plt.get_cmap("turbo")
+
+    def cpg_col(i):
+        """CPG channel i's raster color; the timing raster and the per_leg
+        rugs reuse it so a channel reads the same in every panel."""
+        return cmap(0.12 + 0.76 * i / max(n_cpg - 1, 1))
     # One color per TIMING neuron, used for both its raster lane and its rug
     # ticks in the leg rows below, so a tick can be matched to the lane that
     # produced it.
@@ -1815,7 +1835,7 @@ def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
     for i in range(n_cpg):
         idx = np.where(cpg[:, i] > 0)[0]
         ax_cpg.vlines(idx / period, i - 0.4, i + 0.4, lw=1.6,
-                      color=cmap(0.12 + 0.76 * i / max(n_cpg - 1, 1)))
+                      color=cpg_col(i))
     # A tick per neuron but text only at the ends: with a lane every ~6 px
     # the full set of labels overlapped, while dropping ticks entirely loses
     # the lane positions.
@@ -1856,7 +1876,7 @@ def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
             return col_leg.get(cols[0]) if cols else None
         lane_col = [LEG_COLORS[lane_leg(j) % len(LEG_COLORS)]
                     if lane_leg(j) is not None else "0.4" for j in range(T)]
-    for j in range(T):
+    for j in range(T if raster else 0):
         if dense:
             ax_tim.broken_barh(_spike_blocks(lane_train(j), period),
                                (j - 0.4, 0.8), facecolor=lane_col[j],
@@ -1866,21 +1886,20 @@ def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
             ax_tim.vlines(idx / period, j - 0.4, j + 0.4, lw=1.6,
                           color=tcol[j])
         else:
-            # Same rule as the rugs below, so lane g reads as exactly the
-            # rug beneath its joints.
+            # Channel ch in its CPG raster color, alpha by share, so a lane's
+            # ticks match the CPG burst they came from.
             for ch, a in zip(*sel[j]):
                 idx = np.where(unit_train(tspk_all, j, int(ch)) > 0)[0]
                 ax_tim.vlines(idx / period, j - 0.4, j + 0.4, lw=1.6,
-                              alpha=float(a),
-                              color=TIMING_COLORS[int(ch)
-                                                  % len(TIMING_COLORS)])
-    ax_tim.set_ylim(-0.7, T - 0.3)
-    ax_tim.set_yticks(range(T))
-    ax_tim.set_yticklabels([f"{lane_name}{i}" if i in (0, T - 1) else ""
-                            for i in range(T)])
-    ax_tim.set_ylabel("Timing")
-    ax_tim.grid(False)
-    guides(ax_tim)
+                              alpha=float(a), color=cpg_col(int(ch)))
+    if raster:
+        ax_tim.set_ylim(-0.7, T - 0.3)
+        ax_tim.set_yticks(range(T))
+        ax_tim.set_yticklabels([f"{lane_name}{i}" if i in (0, T - 1) else ""
+                                for i in range(T)])
+        ax_tim.set_ylabel("Timing")
+        ax_tim.grid(False)
+        guides(ax_tim)
 
     tb = gait_tables[gait]
     for li, cols in enumerate(leg_cols):
@@ -1908,16 +1927,19 @@ def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
             elif sel is None:
                 idx = np.where(tspk_all[:, g_own] > 0)[0]
                 ax.vlines(idx / period, -9 - 5 * k, -3 - 5 * k,
-                          color=tcol[g_own], lw=1.3, alpha=0.95)
+                          color=(JOINT_COLORS[k % len(JOINT_COLORS)]
+                                 if per_joint else tcol[g_own]),
+                          lw=1.3, alpha=0.95)
             else:
                 # Every channel feeding this joint's sub-network, alpha by
-                # share, color by channel -- identical to its raster lane.
+                # share. per_leg: colored by CPG channel, like its raster
+                # lane. per_joint: all in the joint's trace color.
                 for ch, a in zip(*sel[g_own]):
                     idx = np.where(unit_train(tspk_all, g_own, int(ch))
                                    > 0)[0]
                     ax.vlines(idx / period, -9 - 5 * k, -3 - 5 * k,
-                              color=TIMING_COLORS[int(ch)
-                                                  % len(TIMING_COLORS)],
+                              color=(JOINT_COLORS[k % len(JOINT_COLORS)]
+                                     if per_joint else cpg_col(int(ch))),
                               lw=1.3, alpha=0.95 * float(a))
         ax.set_ylim(-9 - 5 * len(cols), 108)
         ax.set_yticks([0, 50, 100])
@@ -1931,7 +1953,7 @@ def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
     ax_cpg.set_xlim(0, n / period)
     title = "Timing-layer spike density" if dense else "Timing-layer alignment"
     fig.suptitle(f"{title} - {gait_label(gait_names[gait])}", y=0.986)
-    fig.align_ylabels([ax_cpg, ax_tim] + ax_leg)
+    fig.align_ylabels(top_axes + ax_leg)
     # Figure-level legend below the axes: on ax_leg[0] it sat on top of the
     # traces it was labelling.
     h, lb = ax_leg[0].get_legend_handles_labels()
@@ -1939,7 +1961,13 @@ def fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
         fig.legend(h, lb, loc="lower center", ncol=len(h),
                    bbox_to_anchor=(0.5, 0.0))
     _save(fig, out_dir,
-          f"{'dense_' if dense else ''}timing_alignment_{gait_names[gait]}")
+          f"{'dense_' if dense else ''}timing_alignment"
+          f"{'' if raster else '_noraster'}_{gait_names[gait]}")
+    if raster and not dense:
+        fig_timing_alignment(model, spikes, gait_tables, device, tgt_range,
+                             gait_names, leg_cols, period, onsets, out_dir,
+                             gait, n_cycles=n_cycles, warm_cycles=warm_cycles,
+                             dense=False, raster=False)
 
 
 # ═══════════════════════════════════════════════════════════════════
