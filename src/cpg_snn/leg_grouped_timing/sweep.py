@@ -65,7 +65,7 @@ SAFE_ARGS = {
     "grad_clip", "slope", "timing_slope", "tau_min", "tau_max", "tau_timing_max",
     "tau_readout_max", "tau_syn_max", "film_mode", "gate_mode", "bias_mode", "hidden_reset",
     "timing_reset", "calibrate_gains", "calibrate_per_gait", "reinit_dead_after", "sat_scale",
-    "readout_gait_bias", "sub_film", "save_model_every", "timing_log_every", "log_every",
+    "readout_gait_bias", "shared_readout_tau", "sub_film", "save_model_every", "timing_log_every", "log_every",
     "visualize", "export_onnx", "align_vel_tau", "align_cor_tau", "recon_cycles",
 }
 

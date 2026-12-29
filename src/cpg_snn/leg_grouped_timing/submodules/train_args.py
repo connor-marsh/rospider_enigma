@@ -89,6 +89,14 @@ def build_parser():
                          "the width is the temporal basis available to synthesiize the "
                          "waveform (a full Hg-wide w_read was 40%% of the model). "
                          "Sweep 3/8/32/128 to find where it binds.")
+    ap.add_argument("--shared_readout_tau", type=int, default=0,
+                    help="[neuromod_grouped] 1 = every readout unit of every sub-network "
+                         "shares ONE learnable time constant (and, under --synaptic all, one "
+                         "synaptic alpha), initialized by one log-uniform draw in "
+                         "[2, --tau_readout_max]. The readout then becomes a single "
+                         "low-pass filter of a linear map of layer-2 spikes (w_read @ w_out "
+                         "collapses), so --readout_hidden no longer adds a temporal basis. "
+                         "0 (default) = per-unit taus.")
     ap.add_argument("--tau_readout_max", type=float, default=None,
                     help="[grouped] Tau init ceiling for the readout membrane; "
                          "None = period/(2*pi), the corner frequency at the gait "

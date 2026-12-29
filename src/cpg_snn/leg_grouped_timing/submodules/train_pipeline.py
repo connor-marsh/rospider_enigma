@@ -49,6 +49,8 @@ def _resolve_arch_args(args):
         args.sub_ln = "none"
     elif args.sub_ln is None:
         args.sub_ln = "l2"
+    if args.shared_readout_tau and args.arch != "neuromod_grouped":
+        raise SystemExit("--shared_readout_tau is only implemented for --arch neuromod_grouped")
 
 
 def setup(args, run):
@@ -331,7 +333,8 @@ def build_model(args, run):
             readout_gait_bias=bool(args.readout_gait_bias),
             synaptic=args.synaptic,
             tau_syn_min=args.tau_syn_min, tau_syn_max=args.tau_syn_max,
-            tau_drive=tau_drive, slope=args.slope).to(device)
+            tau_drive=tau_drive, slope=args.slope,
+            shared_readout_tau=bool(args.shared_readout_tau)).to(device)
     elif args.arch == "timing_grouped":
         model = TimingGroupedSNN_Legacy(
             hidden_per_group=args.hidden, n_gaits=len(gait_tables),
@@ -428,7 +431,8 @@ def build_model(args, run):
               "  ".join(f"g{i}={grp}" for i, grp in enumerate(group_cols)))
         for k, v in model.param_breakdown().items():
             print(f"        {k:<8s}: {v:>9,}  ({100.0 * v / n_par:4.1f}%)")
-        print(f"      tau init ranges: readout [2, {args.tau_readout_max:.0f}]  sub-net "
+        print(f"      tau init ranges: readout [2, {args.tau_readout_max:.0f}]"
+              f"{' (ONE shared tau)' if model.shared_readout_tau else ''}  sub-net "
               f"[{args.tau_min:.0f}, {args.tau_max:.0f}]  timing FIXED "
               f"{model.tau_drive:.1f}  (period {period:.0f})")
     elif args.arch == "timing_grouped":

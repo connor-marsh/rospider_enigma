@@ -1019,7 +1019,8 @@ class NeuromodGroupedSNN(nn.Module):
             period): forgets a full cycle of silence, but not a burst.
 
     SUB-NETWORKS: two LIF layers (block diagonal across groups) and an analog readout
-    `memo` (Ho wide: a bank of low-pass filters, the temporal basis of the output). FiLM
+    `memo` (Ho wide: a bank of low-pass filters, the temporal basis of the output; under
+    shared_readout_tau all of them share one learnable decay, and one synaptic alpha). FiLM
     (gamma, and beta under film_mode="gamma_beta") is applied on BOTH layers. No LayerNorm.
 
     bias_mode: "voltage" (default) = per-unit threshold offset, no bias current in the
@@ -1062,7 +1063,8 @@ class NeuromodGroupedSNN(nn.Module):
                  film_mode="gamma_only", hidden_reset="zero",
                  bias_mode="voltage", readout_gait_bias=True,
                  synaptic="none", tau_syn_min=2.0, tau_syn_max=20.0,
-                 tau_drive=None, slope=25.0, thresh=1.0):
+                 tau_drive=None, slope=25.0, thresh=1.0,
+                 shared_readout_tau=False):
         super().__init__()
         if n_gaits > max_gaits:
             raise ValueError(
@@ -1105,6 +1107,7 @@ class NeuromodGroupedSNN(nn.Module):
         self.hidden_reset = hidden_reset
         self.bias_mode  = bias_mode
         self.synaptic   = synaptic
+        self.shared_readout_tau = bool(shared_readout_tau)
         self.group_cols = group_cols
         # One entry per sub-network, naming its own timing units. Diagnostics test for this
         # attribute to tell a grouped model from the dense one; under this class a
@@ -1155,7 +1158,13 @@ class NeuromodGroupedSNN(nn.Module):
 
         self.beta1_logit = nn.Parameter(init_beta_logit((G, Hg), tau_min, tau_max))
         self.beta2_logit = nn.Parameter(init_beta_logit((G, Hg), tau_min, tau_max))
-        self.betao_logit = nn.Parameter(init_beta_logit((G, Ho), 2.0, tau_readout_max))
+        # shared_readout_tau: ONE readout decay for every unit of every sub-network, stored as a
+        # (1, 1) parameter that broadcasts over (B, G, Ho). Its gradient is the sum over all units,
+        # so it learns as a group and can never diverge. One log-uniform draw in the same range.
+        # With a shared decay and no nonlinearity after memo, w_read @ w_out collapses to one
+        # (Hg, C) map per group into a single low-pass filter: Ho no longer adds a temporal basis.
+        ro_shape = (1, 1) if self.shared_readout_tau else (G, Ho)
+        self.betao_logit = nn.Parameter(init_beta_logit(ro_shape, 2.0, tau_readout_max))
 
         # ── neuromodulation of layers 1 and 2: [:, 0] gamma (init 1), [:, 1] beta (init 0) ──
         film_init = torch.zeros(M, 2, G, Hg)
@@ -1175,7 +1184,9 @@ class NeuromodGroupedSNN(nn.Module):
         # alpha logits always allocated (no gradient when synaptic="none").
         self.alpha1_logit = nn.Parameter(init_beta_logit((G, Hg), tau_syn_min, tau_syn_max))
         self.alpha2_logit = nn.Parameter(init_beta_logit((G, Hg), tau_syn_min, tau_syn_max))
-        self.alphao_logit = nn.Parameter(init_beta_logit((G, Ho), tau_syn_min, tau_syn_max))
+        # Shared with the readout decay under shared_readout_tau, so --synaptic all does not give
+        # the readout units different second-order responses.
+        self.alphao_logit = nn.Parameter(init_beta_logit(ro_shape, tau_syn_min, tau_syn_max))
 
     # ── gait vector ────────────────────────────────────────────────
     def gait_vector(self, gait):

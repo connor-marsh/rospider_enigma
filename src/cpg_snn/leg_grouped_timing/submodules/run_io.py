@@ -67,6 +67,8 @@ def build_model_from_cfg(cfg, device):
             tau_syn_min       = float(cfg_get(cfg, "tau_syn_min", 2.0)),
             tau_syn_max       = float(cfg_get(cfg, "tau_syn_max", 20.0)),
             tau_drive         = cfg_get(cfg, "tau_drive"),
+            # False = per-unit readout taus, what the class did before the option existed.
+            shared_readout_tau = bool(cfg_get(cfg, "shared_readout_tau", False)),
             **common)
     elif arch == "timing_grouped":
         n_timing = int(cfg_get(cfg, "n_timing", N_LEGS))
@@ -381,6 +383,8 @@ def build_run_config(*, args, model, device, out_dir,
             "film_mode":        str(args.film_mode),
             "readout_gait_bias": (bool(args.readout_gait_bias)
                                   if is_grouped(args.arch) else None),
+            "shared_readout_tau": (bool(args.shared_readout_tau)
+                                   if args.arch == "neuromod_grouped" else None),
             "synaptic":         (str(args.synaptic)
                                  if is_grouped(args.arch) else None),
             "tau_drive":        (float(getattr(model, "tau_drive", 0.0))
