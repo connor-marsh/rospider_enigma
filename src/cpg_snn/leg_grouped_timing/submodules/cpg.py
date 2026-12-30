@@ -494,6 +494,83 @@ def cpg_phase(spikes):
     return on, period, phase, thr
 
 
+def table_restarts(phase, phase_zero=0.0):
+    """Steps where every gait table is back at row 0: (phase + phase_zero) % 1 drops between
+    two consecutive steps with a defined phase. One per cycle; with phase_zero 0 these are
+    the neuron-0 burst onsets (except the first, which has no defined step before it)."""
+    p = np.asarray(phase, dtype=np.float64)
+    rp = (p + phase_zero) % 1.0
+    both = ~np.isnan(p[1:]) & ~np.isnan(p[:-1])
+    return np.flatnonzero(both & (rp[1:] < rp[:-1])) + 1
+
+
+def restart_at_or_after(restarts, t):
+    """The first table restart at step >= t (restarts as from replay_from_restart)."""
+    r = np.asarray(restarts)
+    i = int(np.searchsorted(r, int(t), side="left"))
+    if i >= len(r):
+        raise SystemExit(f"no gait-table restart at or after step {int(t)} in the replay "
+                         f"(last one at {int(r[-1]) if len(r) else 'none'}). Raise --n_steps.")
+    return int(r[i])
+
+
+def restart_at_or_before(restarts, t):
+    """The last table restart at step <= t."""
+    r = np.asarray(restarts)
+    i = int(np.searchsorted(r, int(t), side="right")) - 1
+    if i < 0:
+        raise SystemExit(f"no gait-table restart at or before step {int(t)} in the replay.")
+    return int(r[i])
+
+
+def replay_from_restart(cfg, n_steps, phase_zero=0.0):
+    """
+    replay_cpg + cpg_phase, cropped so step 0 is a gait-table restart: every gait at row 0,
+    with phase measured from genuine burst onsets. Every window that starts a whole number
+    of periods from step 0 then starts on a restart too, for the fake CPG (bursts from step
+    0) and the real one (whose replay starts mid-cycle) alike, and for any phase_zero.
+
+    The first neuron-0 spike of a replay is always counted as an onset (burst_onsets keeps
+    it), but the replay usually starts mid-burst, so that "onset" is spurious and the first
+    phase ramp is too short (real N=6: 101 steps instead of 262). Cropping starts at the
+    first restart at or after the second onset, the first one preceded by a real gap.
+
+    Returns (spikes, onsets, period, phase, burst_thr, restarts), all on the cropped
+    timeline, with len(spikes) == n_steps. One replay of n_steps plus a margin from
+    cfg["cpg_period_steps"]; a second, longer one only if that margin was not enough.
+    """
+    hint = float(cfg_get(cfg, "cpg_period_steps", 254.0))
+    margin = int(3 * hint) + 100
+    for attempt in range(2):
+        full = replay_cpg(cfg, n_steps + margin)
+        on, period, phase, thr = cpg_phase(full)
+        r = table_restarts(phase, phase_zero)
+        r = r[r >= on[1]]
+        if len(r) == 0:
+            raise RuntimeError("no gait-table restart after the second burst onset")
+        s0 = int(r[0])
+        if s0 + n_steps <= len(full):
+            break
+        margin = s0 + int(hint) + 100       # the hint was off; replay long enough this time
+    else:
+        raise RuntimeError("could not replay enough steps to start on a table restart")
+
+    sl = slice(s0, s0 + n_steps)
+    spikes, phase = full[sl], phase[sl]
+    on = on[(on >= s0) & (on < s0 + n_steps)] - s0
+    r = r[r < s0 + n_steps] - s0
+    P = int(round(period))
+    exact = len(r) > 0 and r[0] == 0 and np.array_equal(r, np.arange(len(r)) * P)
+    print(f"  replay starts on a gait-table restart ({s0} steps cropped); "
+          f"{len(r)} restarts, " + (f"exactly every {P} steps" if exact else
+          "NOT evenly spaced"))
+    if not exact:
+        print(f"  WARNING: cycle lengths vary ({sorted(set(np.diff(r).tolist()))}), so a "
+              f"window placed a whole number of periods from step 0 may not start on a "
+              f"restart. Windows chosen with restart_at_or_after still do.")
+    return spikes, on, period, phase, thr, r
+
+
 def spike_bursts(spike_steps, thr):
     """Split a spike-time array into bursts using an ISI threshold; returns a
     list of arrays.  Used for the timing layer, where 'when did this unit

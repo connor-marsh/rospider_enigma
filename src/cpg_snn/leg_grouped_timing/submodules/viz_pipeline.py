@@ -85,7 +85,7 @@ from .analysis import (
     predict_and_membranes, rate_context, timing_raster,
 )
 from .common import PROJECT_DIR, cfg_get, is_grouped, out_path
-from .cpg import cpg_phase, replay_cpg
+from .cpg import replay_from_restart, restart_at_or_after, restart_at_or_before
 from .data import (
     GAIT_FILES_BY_N, build_targets, default_leg_layout, load_gait_tables,
     upsample_gait_tables,
@@ -427,19 +427,20 @@ def run_visualization(model_dir, out_dir=None, args=None):
     period_hint = float(cfg_get(cfg, "cpg_period_steps", 254.0))
     n_steps = int(max(args.fold_cycles, args.n_cycles + args.warm_cycles)
                   * period_hint) + 400
-    spikes  = replay_cpg(cfg, n_steps)
-    onsets, period, phase, burst_thr = cpg_phase(spikes)
+    # Cropped so step 0 is a gait-table restart (every gait at row 0). Every window below starts on
+    # one: a whole number of periods from step 0, or snapped with restart_at_or_after/_before.
+    spikes, onsets, period, phase, burst_thr, restarts = replay_from_restart(
+        cfg, n_steps, phase_zero)
     print(f"  measured period = {period:.1f} steps  "
           f"(config said {period_hint:.1f})  burst ISI thr = {burst_thr:.1f}")
     if abs(period - period_hint) > 0.05 * period_hint:
         print("  WARNING: replayed period differs from the config by >5%. "
               "The CPG parameters in the config may not match the run.")
 
-    warm = int(args.warm_cycles * period)
-    # Window for the time-axis figures: start after warm-up, on a burst onset
-    # so cycle boundaries land cleanly.
-    cand = onsets[onsets >= warm]
-    t_lo = int(cand[0]) if len(cand) else warm
+    # The warm-up ends, and the time-axis window starts, on a table restart, so cycle boundaries land
+    # cleanly; the membrane traces (recorded from `warm`) start there too.
+    warm = restart_at_or_after(restarts, int(args.warm_cycles * period))
+    t_lo = warm
     t_hi = int(min(len(spikes), t_lo + args.n_cycles * period))
 
     # ── 2b. reconstruction + transitions ────────────────────────
@@ -464,6 +465,8 @@ def run_visualization(model_dir, out_dir=None, args=None):
         if t_eval + int(2.5 * args.recon_cycles * period) > T_all:
             t_eval = max(int(onsets[0]) + 800,
                          T_all - int(2.5 * args.recon_cycles * period))
+        # Start on a table restart; earlier, not later, so the window still fits.
+        t_eval = restart_at_or_before(restarts, t_eval)
         need = int(2.5 * args.recon_cycles * period)
         print(f"  t_eval={t_eval} of {T_all} steps "
               f"(t_split={t_split}, first onset={int(onsets[0])}, "
@@ -492,9 +495,14 @@ def run_visualization(model_dir, out_dir=None, args=None):
                                        args.transition_max_cycles,
                                        args.transition_seed).sum())
         last_valid = int(np.flatnonzero(valid)[-1]) + 1
-        t_tr = min(t_eval, last_valid - n_tr)
         warm_tr = int(round(period))
-        if t_tr - warm_tr < int(onsets[0]):
+        # On a table restart, as late as t_eval and still fitting (the switches after it are random).
+        lim = min(t_eval, last_valid - n_tr)
+        t_tr = (restart_at_or_before(restarts, lim) if lim >= warm_tr
+                else restart_at_or_after(restarts, warm_tr))
+        if t_tr < warm_tr:
+            t_tr = restart_at_or_after(restarts, warm_tr)
+        if t_tr + n_tr > last_valid:
             print(f"  WARNING: the transition sequence needs {n_tr} steps plus a "
                   f"one-cycle warm-up; the replay is too short. Raise --n_steps or "
                   f"use fewer gaits / shorter segments.")
@@ -507,7 +515,7 @@ def run_visualization(model_dir, out_dir=None, args=None):
                       f"indices, not float gait vectors.")
         for ramp in ramps:
             plot_transition(model, spikes, targets, valid, device, out_dir, tgt_range,
-                            t0=max(t_tr, warm_tr), gait_names=all_names,
+                            t0=t_tr, gait_names=all_names,
                             leg_cols=leg_cols, seq=seq, period=period,
                             min_cycles=args.transition_min_cycles,
                             max_cycles=args.transition_max_cycles,
@@ -851,7 +859,6 @@ def run_visualization(model_dir, out_dir=None, args=None):
 
 def run_publication(model_dir, out_dir=None, args=None):
     """Everything the CLI does, callable from visualize.py."""
-    from .cpg import replay_cpg, cpg_phase
 
     args = args if args is not None else default_args()
     model_dir = Path(model_dir)
@@ -880,12 +887,13 @@ def run_publication(model_dir, out_dir=None, args=None):
     print(f"  legs : {leg_cols}")
 
     print("\n[2/3] Replaying the CPG ...")
-    spikes = replay_cpg(cfg, args.n_steps)
-    onsets, period, phase, _ = cpg_phase(spikes)
+    phase_zero = float(cfg_get(cfg, "phase_zero", 0.0))
+    # Cropped so step 0 is a gait-table restart: the figures' windows start a whole number of
+    # periods in, so they start with every gait at row 0 (see replay_from_restart).
+    spikes, onsets, period, phase, _, _ = replay_from_restart(cfg, args.n_steps, phase_zero)
     # Targets are looked up by phase exactly as training builds them (gt_degrees), so the
     # tables get training's resolution: target_rows, or before that option existed, the
     # longest table (same fallback as run_visualization).
-    phase_zero = float(cfg_get(cfg, "phase_zero", 0.0))
     target_rows = int(cfg_get(cfg, "target_rows",
                               max(t.shape[0] for t in tables_orig)))
     tables, _ = upsample_gait_tables(tables_orig, all_names, target_rows,
@@ -899,11 +907,17 @@ def run_publication(model_dir, out_dir=None, args=None):
                            gaits=_split(args.pub_recon_gaits),
                            n_cycles=args.pub_cycles,
                            phase=phase, phase_zero=phase_zero)
-        fig_transitions(model, spikes, tables, device, tgt_range,
-                        all_names, leg_cols, period, out_dir,
-                        sequence=_split(args.pub_transition_seq),
-                        cycles_per_gait=args.pub_cycles_per_gait,
-                        phase=phase, phase_zero=phase_zero)
+        # Whole cycles from a cycle start, then the same sequence at random phases with the
+        # diagnostic transitions.png's segment settings and seed.
+        for seed in (None, args.transition_seed):
+            fig_transitions(model, spikes, tables, device, tgt_range,
+                            all_names, leg_cols, period, out_dir,
+                            sequence=_split(args.pub_transition_seq),
+                            cycles_per_gait=args.pub_cycles_per_gait,
+                            phase=phase, phase_zero=phase_zero,
+                            random_seed=seed,
+                            min_cycles=args.transition_min_cycles,
+                            max_cycles=args.transition_max_cycles)
         fig_training_curves(model_dir, out_dir)
         for nm in _split(args.pub_align_gaits) or [all_names[0]]:
             gi = resolve_gaits([nm], all_names, "--pub_align_gaits")[0]

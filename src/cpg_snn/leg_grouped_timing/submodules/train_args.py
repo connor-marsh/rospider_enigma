@@ -21,7 +21,7 @@ def build_parser():
                          "after warmup, so more only duplicates the cycle). Phase and "
                          "switch timing are randomiized independently by StreamSampler.")
     ap.add_argument("--warmup", type=int,   default=2_000)
-    ap.add_argument("--i_app",  type=float, default=8.0)
+    ap.add_argument("--i_app",  type=float, default=16.0)
     ap.add_argument("--fake_cpg", type=int, default=0,
                     help="1 = use fake_step_chunk's back-to-back, no-gap bursts "
                          "instead of the real oscillator (temporary, to test a "

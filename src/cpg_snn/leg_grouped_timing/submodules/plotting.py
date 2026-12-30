@@ -1564,12 +1564,23 @@ def fig_reconstruction(model, spikes, gait_tables, device, tgt_range,
 def fig_transitions(model, spikes, gait_tables, device, tgt_range,
                     gait_names, leg_cols, period, out_dir,
                     sequence=None, joints=None, cycles_per_gait=2.0,
-                    warm_cycles=2.0, phase=None, phase_zero=0.0):
+                    warm_cycles=2.0, phase=None, phase_zero=0.0,
+                    random_seed=None, min_cycles=1.5, max_cycles=3.0):
     """
     One continuous free run through a sequence of gaits, switching every
     `cycles_per_gait` cycles. Unlike the diagnostic transition plot this
     never resets state between segments -- the point is that a switch costs
     one index change mid-stride, so the trace has to be continuous to show it.
+
+    Switches sit on the steps where the target table restarts, i.e. where
+    (phase + phase_zero) % 1 wraps to 0, so every switch happens with all gaits at
+    row 0 whatever the CPG (the real CPG's first onset is mid-cycle relative to the
+    replay start) or phase_zero. The plotted window starts at the first such step at
+    least `warm_cycles` into the free run.
+
+    random_seed=int instead draws segment lengths uniform in [min_cycles,
+    max_cycles] cycles (transition_schedule, as the diagnostic transitions.png), so
+    switches land at arbitrary phases; saved as transitions_random.
     """
     import matplotlib.pyplot as plt
 
@@ -1579,13 +1590,46 @@ def fig_transitions(model, spikes, gait_tables, device, tgt_range,
                         "--pub_transition_joints")
     seg = int(round(cycles_per_gait * period))
     warm = int(round(warm_cycles * period))
-    total = seg * len(seq)
-    if warm + total > spikes.shape[0]:
+    if phase is None:
+        raise TypeError("fig_transitions needs phase= (from cpg_phase)")
+    if random_seed is None:
+        # Steps where the target table restarts (row 0): the wrap of (phase + phase_zero).
+        rp = (np.asarray(phase, dtype=np.float64) + phase_zero) % 1.0
+        wraps = np.flatnonzero(rp[1:] < rp[:-1]) + 1      # NaN compares False
+        wraps = wraps[wraps >= warm]
+        if len(wraps) == 0:
+            raise SystemExit("fig_transitions: no cycle start after the warm-up. "
+                             "Raise --n_steps.")
+        w0 = int(wraps[0])
+        # The cycle start nearest each whole multiple of seg (exact for a constant
+        # period; also handles a non-integer cycles_per_gait).
+        bounds = [w0]
+        for k in range(1, len(seq) + 1):
+            want = w0 + k * seg
+            if want > wraps[-1] + period / 2:
+                raise SystemExit(
+                    f"the replayed CPG is {spikes.shape[0]} steps but this figure "
+                    f"needs about {want} ({len(seq)} gaits x {cycles_per_gait:g} "
+                    f"cycles after a {warm_cycles:g}-cycle warm). Raise --n_steps.")
+            bounds.append(int(wraps[np.argmin(np.abs(wraps - want))]))
+        starts = np.asarray(bounds[:-1]) - w0
+        total = bounds[-1] - w0
+    else:
+        w0 = warm
+        lens = transition_schedule(len(seq), period, min_cycles, max_cycles,
+                                   random_seed)
+        starts = np.r_[0, np.cumsum(lens)[:-1]]
+        total = int(lens.sum())
+    if w0 + total > spikes.shape[0]:
         raise SystemExit(
             f"the replayed CPG is {spikes.shape[0]} steps but this figure "
-            f"needs {warm + total} ({len(seq)} gaits x {cycles_per_gait:g} "
-            f"cycles + {warm_cycles:g} warm). Raise --n_steps.")
-    ph_win = _target_phase(phase, warm, total, "fig_transitions")
+            f"needs {w0 + total}. Raise --n_steps.")
+    ph_win = _target_phase(phase, w0, total, "fig_transitions")
+    seg_of_step = np.searchsorted(starts, np.arange(total), side="right") - 1
+    for k in range(1, len(seq)):
+        print(f"    switch {k}: {gait_names[seq[k - 1]]} -> {gait_names[seq[k]]} "
+              f"at cycle {starts[k] / period:.2f}, target phase "
+              f"{(ph_win[starts[k]] + phase_zero) % 1.0:.2f}")
 
     lo, hi = tgt_range
     scale, shift = (hi - lo) / 2.0, (hi + lo) / 2.0
@@ -1598,9 +1642,9 @@ def fig_transitions(model, spikes, gait_tables, device, tgt_range,
         gt_buf = torch.zeros(1, dtype=torch.long, device=device)
         out = np.zeros((total, n_joints), np.float32)
         gait_of_step = np.zeros(total, np.int32)
-        for k in range(warm + total):
-            i = k - warm
-            g = seq[0] if i < 0 else seq[min(i // seg, len(seq) - 1)]
+        for k in range(w0 + total):
+            i = k - w0
+            g = seq[0] if i < 0 else seq[seg_of_step[i]]
             gt_buf.fill_(g)
             x = torch.as_tensor(spikes[k], dtype=torch.float32,
                                 device=device).unsqueeze(0)
@@ -1614,7 +1658,7 @@ def fig_transitions(model, spikes, gait_tables, device, tgt_range,
                              squeeze=False)
     axes = [a[0] for a in axes]
     t = np.arange(total) / period
-    sw = [i * seg / period for i in range(1, len(seq))]
+    sw = [starts[i] / period for i in range(1, len(seq))]
     # Same lookup as training's targets, per gait, then each step takes its own gait's.
     gt_all = {g: gt_degrees(gait_tables, ph_win, g, phase_zero) for g in set(seq)}
 
@@ -1640,9 +1684,10 @@ def fig_transitions(model, spikes, gait_tables, device, tgt_range,
 
     # Gait labels along the top, centered on their segment.
     top = axes[0]
+    ends = list(starts[1:]) + [total]
     for i, g in enumerate(seq):
         top.annotate(gait_label(gait_names[g]),
-                     xy=((i + 0.5) * seg / period, 1.03),
+                     xy=(0.5 * (starts[i] + ends[i]) / period, 1.03),
                      xycoords=("data", "axes fraction"),
                      ha="center", va="bottom", fontsize=12,
                      fontweight="bold", rotation=0)
@@ -1653,8 +1698,12 @@ def fig_transitions(model, spikes, gait_tables, device, tgt_range,
     # top axes here is the per-segment gait annotation at axes fraction 1.03.
     fig.tight_layout(h_pad=2.0)
     fig.subplots_adjust(top=0.855)
-    fig.suptitle("Gait transitions during continuous operation", y=0.952)
-    _save(fig, out_dir, "transitions")
+    if random_seed is None:
+        fig.suptitle("Gait transitions during continuous operation", y=0.952)
+        _save(fig, out_dir, "transitions")
+    else:
+        fig.suptitle("Gait transitions at random phases", y=0.952)
+        _save(fig, out_dir, "transitions_random")
 
 
 def _target_phase(phase, start, n, who):

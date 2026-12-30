@@ -7,6 +7,82 @@ and "not recorded" means the search did not show it, not that nothing happened.
 
 ---
 
+## 2026-12-30: Continuous gait mixes, gait-mix tooling, transition figures, replay aligned to table restarts
+
+**Done**
+- Discussed continuous gait conditioning (foot-space output vs joint space; Change 2: discrete
+  pattern -> timing layer, continuous -> decoders; linear vs hypernetwork conditioning). Decided
+  on sum-to-1 gait weights; rejected per-gait readout matrices; deferred Change 2.
+- `compare_gait_mix.py` (new): compares an inference log with a weighted blend of gait tables
+  built as training builds targets; per-joint RMSE vs the mix and each pure gait, best lag;
+  saved grid figure plus a pop-up per leg (mix vs inference | pure gaits). Later: the phase
+  starts at the log's second onset, and the plot window starts on a table restart.
+- `inference.py`: `--gait_mix NAME=W ...` (fixed float gait vector), `--publish_table_mix`
+  (publish the table blend at the live CPG phase; `TableMix`). Replaced the commented
+  hard-coded gait vector.
+- Diagnostic `transitions.png` (replaces the per-pair `transition_*.png`): one run through
+  `--transition_seq` (default all gaits), random segment lengths
+  (`--transition_min_cycles` 1.5, `--transition_max_cycles` 3.0, `--transition_seed`), legs 0
+  and 1 (6 axes), console RMSE over the first cycle after each switch. `--transitions` pairs
+  arg and `_transition_pairs` removed. `transitions_continuous.png`: same switches with a
+  linear gait-vector ramp (`--transition_ramp_cycles` 0.5) and blended targets (neuromod only).
+- viz flags: `--timing`, `--recon`, `--transitions` (all default 1); recon/transitions now run
+  before the timing sections so `--timing 0` stops early.
+- Publication: `fig_reconstruction`/`fig_transitions` targets via `gt_degrees` (phase + 
+  `phase_zero`, tables at `target_rows`); `transitions` switches on table restarts;
+  new `transitions_random` (diagnostic schedule and seed).
+- `cpg.py`: `replay_from_restart` (replay cropped so step 0 is a gait-table restart, after
+  the second onset), `table_restarts`, `restart_at_or_after/_before`. Used by
+  run_visualization, run_publication and sweep.py; viz `t_lo`/warm-up, `t_eval` and the
+  transitions window snap to restarts.
+- docs/notes.md §5/§7/§8 updates for the gait-mix results.
+
+**Files changed**
+DELIVERED: compare_gait_mix.py 35f9ef2dd4d7, inference.py 1eb5a32f7648, submodules/plotting.py 40938c7a43d5, submodules/viz_pipeline.py 90ddb5aab04b, submodules/cpg.py 1b378b558801, sweep.py 2c241c391593, docs/notes.md 95673e858d39
+
+**Results / measurements**
+- Robot [your runs]: same-footfall mixes (forward/left, backward/right; tripod and ripple) walk
+  diagonally at 0.5/0.5, 0.67/0.33, 0.33/0.67; table blends walk very convincingly; network
+  mixes match femur/tibia, miss coxa, drift in heading (worse at 0.67/0.33). Different-footfall
+  mix (tripod/tripod_right) gives two femur swings per cycle. Fixing `s_gate` at tripod and
+  mixing only the decoder: equal or slightly worse. 0.71/0.71 network output reasonable, but
+  `b_read_gait` scaled 1.41x offsets the pose.
+- 0.1/0.1 and 0.01/0.01 still move slightly (accumulation in the drive LIFs; sim thresholds in
+  notes §5). Earlier "identical outputs" at 0.001 was a reused log (`--log_joints` missing).
+- `TableMix` lookup equals `build_targets` to 5e-7 deg (real and fake CPG, non-zero phase_zero).
+- Old publication target indexing vs training: real CPG off by about a quarter cycle (N=4
+  +65 rows, N=6 -86 rows at the then-current cpg.py); fake CPG exact. New lookup: 3e-6 deg.
+- StreamSampler switch phases are uniform over the cycle (replicated, 3,492 switches; 9-11%
+  per tenth). Default switch_min/max 600/3000 with settle 100: ~5.6% of steps post-switch.
+- Real CPG replay starts mid-burst: the first counted onset is spurious (N=6 intervals 101,
+  then 262; N=18 79, then 83; i_app 8). Training is unaffected (`t_lo = onsets[0][2]`).
+  Periods at i_app 8, current cpg.py: N=4 254, N=6 262, N=18 83; fake N=4 80, N=6 120, N=18 360.
+- `replay_from_restart`: every multiple of the period is a restart for fake and real, N 4/6/18,
+  phase_zero 0 and 0.3; phase identical to the uncropped replay. No torch in the sandbox:
+  figures not rendered end to end.
+
+**Decisions**
+- Gait-vector weights sum to 1 (not unit norm); stride length gets its own input later.
+- Hidden layers do the interpolating: no per-gait readout matrices.
+- Every figure window starts on a gait-table restart unless intentionally random.
+- `--i_app` default changed to 16 in train_args (your change). Configs record their own
+  `cpg.i_app`, so older runs replay as trained; replay_cpg falls back to 8.0 only for configs
+  without it.
+
+**Open threads / next steps**
+- Change 2 (pattern -> timing layer + readout bias; direction/stride + pattern -> decoders);
+  then the ripple left/right zero-shot experiment. Robot metrics per weight (direction, heading
+  drift, speed). Collect the generator's true diagonal gait; FK/IK and a Cartesian generator
+  (separate chat).
+- `--settle_cycles` (settle as a fraction of the period; fallback 100 steps): not added.
+- Post-switch error: try `--switch_min/--switch_max` ~1.5-4 cycles; check whether the error
+  decays within the readout tau (lag, not trainable) or persists (trainable). A
+  `--post_switch_weight` does not exist.
+- `phase_zero`: sweep over [0, 1/N) or remove (check saved configs for non-zero values first).
+- `run_visualization` could move its inline computation into helpers like run_publication.
+- Upload this chat's delivered files to the project (plotting.py 40938c7a43d5 is the latest).
+- i_app 16: periods and the restart spacing not re-measured at the new default.
+
 ## 2026-12-24: Sorting outputs into project phases
 
 **Done**

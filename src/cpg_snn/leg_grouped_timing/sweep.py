@@ -371,7 +371,7 @@ def _results_run(run_dir, ckpt, sel, opts, device):
     import torch
     from submodules.analysis import gt_degrees, predict_and_membranes
     from submodules.common import cfg_get, joint_type_names
-    from submodules.cpg import cpg_phase, replay_cpg
+    from submodules.cpg import replay_from_restart, restart_at_or_after
     from submodules.data import (GAIT_FILES_BY_N, default_leg_layout, load_gait_tables,
                                  upsample_gait_tables)
     from submodules.run_io import load_run
@@ -408,12 +408,12 @@ def _results_run(run_dir, ckpt, sel, opts, device):
         tables_orig, names, int(cfg_get(cfg, "target_rows",
                                         max(t.shape[0] for t in tables_orig))), verbose=False)
     period_hint = float(cfg_get(cfg, "cpg_period_steps", 254.0))
-    spikes = replay_cpg(cfg, int((opts["warm"] + opts["cycles"] + 1.5) * period_hint) + 400)
-    onsets, period, phase, _ = cpg_phase(spikes)
-    # Same window convention as visualize.py: warm-up discarded, start on a burst onset.
+    # Cropped so step 0 is a gait-table restart (see replay_from_restart).
+    spikes, onsets, period, phase, _, restarts = replay_from_restart(
+        cfg, int((opts["warm"] + opts["cycles"] + 1.5) * period_hint) + 400, phase_zero)
+    # Same window convention as visualize.py: warm-up discarded, start on a table restart.
     warm = int(opts["warm"] * period)
-    cand = onsets[onsets >= warm]
-    t_lo = int(cand[0]) if len(cand) else warm
+    t_lo = restart_at_or_after(restarts, warm)
     t_hi = int(min(len(spikes), t_lo + round(opts["cycles"] * period)))
     gt = gt_degrees(tables, phase, gi, phase_zero)[t_lo:t_hi]
     pred, _ = predict_and_membranes(model, spikes[:t_hi], gi, device, warm, tgt_range,

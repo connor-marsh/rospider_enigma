@@ -191,7 +191,12 @@ consecutive CPG channels) is a tendency of the shared line, not a requirement.
   filter's peak-to-initial ratio, ~3.9x at alpha = beta = 0.9. `--tau_syn_max` = period/16 is a
   guess. [code]
 - **CPG facts.** `from_fb_weight = -1e6` confirmed for N=3/4/6. R=1.0 is unsatisfiable. N=18 is
-  a zeros-matrix placeholder usable only with `--fake_cpg`. [code]
+  a zeros-matrix placeholder usable only with `--fake_cpg`. [code] `--i_app` default is 16 (was
+  8; configs record their own `cpg.i_app`, replay falls back to 8.0 without it). Periods at
+  i_app 8 and the current cpg.py: N=4 254, N=6 262, N=18 83; fake N=4 80, N=6 120, N=18 360
+  [session; not re-measured at 16]. A replay usually starts mid-burst and `burst_onsets` keeps
+  the first spike, so the first onset is spurious (N=6: first interval 101, then 262); training
+  starts at the third onset, viz at a restart after the second (`replay_from_restart`).
 
 ### Legacy learned timing layer (`--arch timing_grouped --drive_source timing`)
 Kept because legacy runs can still train. [code]
@@ -225,6 +230,13 @@ Kept because legacy runs can still train. [code]
   stayed; `nact_` 2-4. Reading [session]: the dip is overshoot (PR is rich-get-richer and Adam
   revives channels the task still needs); with a hold the task has already spread the gains, so
   PR starts with a large gradient (toy: 0.034 at 1% spread, 0.19 at 5%, 0.38 at 10%).
+- **Gait switches in training** [code; session replication]: `StreamSampler` switches after
+  uniform `--switch_min`..`--switch_max` steps (600-3000), independent of phase; switch phases
+  are uniform over the cycle. With `--settle 100`, ~5.6% of steps are post-switch. `settle` is
+  only the `val_post_switch` metric window, a fixed step count, so it covers different cycle
+  fractions at different periods (0.83 cycle at 120, 0.28 at ~352). Adam does not undo a
+  change in post-switch share: every parameter is shared, so the gradient mix follows the
+  step mix. Part of the post-switch error is the readout lag after an instant target jump.
 - **Mixed gait vectors.** On a model trained only on one-hot gaits [your runs]: mixing gaits
   with *different* footfall order (tripod + tripod_right) gives nonsense (two femur swings per
   cycle, the two orders superimposed); mixing gaits with the *same* order (forward + left, or
@@ -310,8 +322,14 @@ Kept because legacy runs can still train. [code]
   in `outputs/<name>` first, then the phase folders (a name in two phases is an error).
   Existing runs were filed once by a since-deleted `sort_outputs.py`; their configs still
   record the old `run.out_dir` (not used to load).
-- **Known bugs:** `plot_transition` always writes `transition.png`, so with several
-  `--transitions` pairs only the last survives.
+- **Visualization.** `--timing`, `--recon`, `--transitions` (default 1) select sections;
+  `--timing 0 --recon 0` gives transitions only. Every window starts on a gait-table restart:
+  `replay_from_restart` crops the replay so step 0 is one, and windows sit a whole number of
+  periods in or are snapped with `restart_at_or_after/_before` (sweep.py and compare_gait_mix.py
+  too). Diagnostic `transitions.png`: random segments (`--transition_min_cycles` 1.5 /
+  `--transition_max_cycles` 3.0 / `--transition_seed`), legs 0 and 1; `transitions_continuous.png`
+  ramps the gait vector (`--transition_ramp_cycles`, neuromod only). Publication: `transitions`
+  (switches on restarts) and `transitions_random`.
 - **Bugs worth remembering:** the `cpg` branch once rebound `C` (output columns) to the CPG
   width, so only sub-network 0 reached the loss; any checkpoint with `w_out` shaped
   `(G, Ho, n_cpg)` is void (`assert C == len(group_cols[0])` guards it). `hidden_reset` was read
@@ -342,6 +360,14 @@ Kept because legacy runs can still train. [code]
 - **Loihi:** multiplicative gain (gamma, `s_gate`) is not a plain additive synapse; how it maps
   (e.g. a per-neuron gain or threshold set by the gait signal) is unchecked.
 - **Tests not yet run:** the seed test; shorter `--tau_max` / readout tau; the stand ablation.
+- **Post-switch error.** Try more frequent switches (`--switch_min/--switch_max` ~1.5-4 cycles,
+  ~30% post-switch) and read `transitions.png`: error that decays within the readout tau is lag,
+  error that persists for most of a cycle is trainable. Possible additions: `--settle_cycles`
+  (fallback 100 steps), `--post_switch_weight`.
+- **`phase_zero`** has no recorded purpose. The only thing it can change is where table
+  features fall relative to the CPG bursts (rotations by multiples of 1/N just relabel
+  channels). Sweep it over [0, 1/N) or remove it, after checking saved configs for non-zero
+  values.
 - Weight the task loss by joint speed (gives spikes a reason to land during fast motion).
   Alignment as a reward term was rejected: it should be emergent; maybe a selection criterion
   for a genetic search (evolutionary training was researched 2026-11-09, not tried).

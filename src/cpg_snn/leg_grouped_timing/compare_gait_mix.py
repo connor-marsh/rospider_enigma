@@ -33,7 +33,7 @@ from matplotlib.figure import Figure
 _DEFAULT_BACKEND = matplotlib.get_backend()
 
 from submodules.common import cfg_get, find_run_dir, in_path, joint_type_names, outputs_path
-from submodules.cpg import cpg_phase
+from submodules.cpg import cpg_phase, restart_at_or_before, table_restarts
 from submodules.data import build_targets, load_gait_tables, upsample_gait_tables
 
 import matplotlib.pyplot as plt  # noqa: E402  (after the submodules, see above)
@@ -133,7 +133,10 @@ def main():
                          f"{joints.shape[1]} joints.")
     mix = sum(wi * t for wi, t in zip(w, tables))
 
-    _, period, phase, _ = cpg_phase(spikes)
+    onsets, period, phase, _ = cpg_phase(spikes)
+    # The log's first neuron-0 spike is counted as an onset, but it usually falls mid-burst, so the
+    # first phase ramp is too short: phase starts at the second onset (as in replay_from_restart).
+    phase[:onsets[1]] = np.nan
     phase_zero = float(cfg_get(cfg, "phase_zero", 0.0))
     trained_period = cfg_get(cfg, "cpg_period_steps")
     print(f"Period : {period:.1f} steps in the log"
@@ -144,7 +147,7 @@ def main():
     tg = (tg.astype(np.float64) + 1.0) / 2.0 * (hi - lo + 1e-8) + lo
     t_mix, t_pure = tg[0], tg[1:]
     idx = np.where(valid)[0]
-    print(f"Valid  : {len(idx)} of {len(joints)} steps (between the first and last "
+    print(f"Valid  : {len(idx)} of {len(joints)} steps (between the second and last "
           f"neuron-0 burst onset)")
 
     # ── Numbers ──────────────────────────────────────────────────────
@@ -180,7 +183,12 @@ def main():
 
     # ── Plot: last plot_cycles cycles, one panel per leg x joint ─────
     n = min(len(idx), max(int(round(args.plot_cycles * period)), 1))
-    sel = idx[-n:]
+    # Start on a gait-table restart: the last one that leaves n valid steps after it.
+    end = int(idx[-1]) + 1
+    rs = table_restarts(phase, phase_zero)
+    start = (restart_at_or_before(rs, end - n) if len(rs) and rs[0] <= end - n
+             else int(rs[0]) if len(rs) else int(idx[0]))
+    sel = np.arange(start, min(start + n, end))
     ncol = max(len(leg) for leg in legs)
     fig = Figure(figsize=(5 * ncol, 2.5 * len(legs)))
     axes = fig.subplots(len(legs), ncol, sharex=True, squeeze=False)
