@@ -84,7 +84,7 @@ from .analysis import (
     circ_diff, circular_stats, fundamental_phase, gt_degrees,
     predict_and_membranes, rate_context, timing_raster,
 )
-from .common import PROJECT_DIR, cfg_get, is_grouped, out_path
+from .common import PROJECT_DIR, cfg_get, is_grouped, joint_type_names, out_path
 from .cpg import replay_from_restart, restart_at_or_after, restart_at_or_before
 from .data import (
     GAIT_FILES_BY_N, build_targets, default_leg_layout, load_gait_tables,
@@ -97,6 +97,14 @@ from .plotting import (
     plot_membranes, plot_phase_fold, plot_reconstruction, plot_routing,
     plot_taus, plot_timing_rate_history, plot_transition, publication_style,
     resolve_gaits, transition_schedule,
+)
+from .plotting_npj import (
+    NPJ_FIG3A_CYCLES, NPJ_FIG3B_CYCLES, NPJ_FIG4_CYCLES, NPJ_FIG4_LEG, NPJ_FIG4B_SEG_CYCLES,
+    NPJ_MIX_ALPHAS, NPJ_RMSE_CYCLES, NPJ_SETTLE_SWITCHES, NPJ_WARM_CYCLES, cycle_axis,
+    fig_npj_gait_mix, fig_npj_mix_rmse, fig_npj_reconstruction, fig_npj_rmse_bars,
+    fig_npj_settling, fig_npj_timing_alignment, fig_npj_timing_grouping, fig_npj_transitions,
+    NPJ_SETTLE_HOLD_CYCLES, NPJ_SETTLE_TOL, npj_fig3a_legs, npj_gait_label, npj_style,
+    settling_times, steady_level,
 )
 from .run_io import load_run
 
@@ -255,12 +263,25 @@ def _build_parser():
                          "6 gaits this gives a 12-cycle axis and 5 switches.")
     ap.add_argument("--pub_recon_gaits", type=str,
                     default=",".join(PUB_RECON_GAITS),
-                    help="Columns of the reconstruction figure, in order.")
+                    help="Columns of the reconstruction figure, in order; also the "
+                         "gaits of NPJ Figure 4a, top to bottom.")
     ap.add_argument("--pub_transition_seq", type=str,
                     default=",".join(PUB_TRANSITION_SEQ),
-                    help="Gait order for the transition figure.")
+                    help="Gait order for the transition figure and NPJ Figure 4b.")
+    ap.add_argument("--pub_mix_gaits", type=str, default="tripod,tripod_left",
+                    help="The two gaits A,B blended in NPJ Figure 4c: gait vector "
+                         "(1 - alpha) * A + alpha * B.")
+    ap.add_argument("--pub_mix_alpha", type=float, default=0.5,
+                    help="The blend weight of NPJ Figure 4c's middle axes (its top and "
+                         "bottom axes are alpha 0 and 1).")
     ap.add_argument("--pub_align_gaits", type=str, default="tripod",
-                    help="One timing-alignment figure per gait listed.")
+                    help="One timing-alignment figure per gait listed: the older "
+                         "publication timing_alignment_<gait> figures and the NPJ "
+                         "Figure 3a, npj/npj_fig3a_timing_alignment_<gait>.")
+    ap.add_argument("--pub_group_gaits", type=str, default="tripod,ripple",
+                    help="Gaits of the NPJ Figure 3b timing-grouping panel "
+                         "(npj/npj_fig3b_timing_grouping_<gaits>), stacked top to bottom "
+                         "in the order given.")
     return ap
 
 
@@ -890,7 +911,8 @@ def run_publication(model_dir, out_dir=None, args=None):
     phase_zero = float(cfg_get(cfg, "phase_zero", 0.0))
     # Cropped so step 0 is a gait-table restart: the figures' windows start a whole number of
     # periods in, so they start with every gait at row 0 (see replay_from_restart).
-    spikes, onsets, period, phase, _, _ = replay_from_restart(cfg, args.n_steps, phase_zero)
+    spikes, onsets, period, phase, _, restarts = replay_from_restart(cfg, args.n_steps,
+                                                                     phase_zero)
     # Targets are looked up by phase exactly as training builds them (gt_degrees), so the
     # tables get training's resolution: target_rows, or before that option existed, the
     # longest table (same fallback as run_visualization).
@@ -926,7 +948,286 @@ def run_publication(model_dir, out_dir=None, args=None):
                     model, spikes, tables, device, tgt_range, all_names,
                     leg_cols, period, onsets, out_dir, gait=gi,
                     n_cycles=args.pub_cycles, dense=dense)
+    print("\n  NPJ figures ...")
+    _npj_figure_3(model, spikes, phase, restarts, period, tables, all_names, leg_cols,
+                  device, tgt_range, phase_zero, out_dir, args)
+    _npj_figure_4(model, cfg, spikes, phase, restarts, period, tables, all_names, leg_cols,
+                  device, tgt_range, phase_zero, out_dir, args)
     print("\nDone.")
+
+
+def _npj_window(restarts, period, n_cycles, n_total):
+    """[t0, t1) for an NPJ panel: t0 the first gait-table restart after NPJ_WARM_CYCLES of
+    free-running, t1 exactly n_cycles restarts later when n_cycles is whole (so the axis
+    ends on a cycle boundary even when real-CPG cycles differ by a step), else
+    t0 + round(n_cycles * period)."""
+    r = np.asarray(restarts)
+    t0 = restart_at_or_after(r, int(round(NPJ_WARM_CYCLES * period)))
+    i0 = int(np.searchsorted(r, t0))
+    if float(n_cycles).is_integer() and i0 + int(n_cycles) < len(r):
+        t1 = int(r[i0 + int(n_cycles)])
+    else:
+        t1 = t0 + int(round(n_cycles * period))
+    if t1 > n_total:
+        raise SystemExit(f"NPJ figures need {t1} replayed steps; raise --n_steps.")
+    return t0, t1
+
+
+def _npj_drive(model, spikes, gi, device, t0, t1):
+    """The timing layer's spikes (t1 - t0, G, C) over [t0, t1), free-run from step 0 as the
+    full model runs, so the state at t0 is the state the predictions below start from."""
+    xs = torch.as_tensor(spikes[:t1], dtype=torch.float32, device=device).unsqueeze(1)
+    gs = torch.full((t1, 1), int(gi), dtype=torch.long, device=device)
+    with torch.no_grad():
+        tr = model.drive_spikes_only(xs, gs)                 # (t1, 1, G, C)
+    return tr[:, 0].cpu().numpy()[t0:t1]
+
+
+def _npj_figure_3(model, spikes, phase, restarts, period, tables, all_names, leg_cols,
+                  device, tgt_range, phase_zero, out_dir, args):
+    """NPJ Figure 3a (one per --pub_align_gaits gait) and 3b (--pub_group_gaits)."""
+    if not getattr(model, "drive_lif", False):
+        print("    (skipping NPJ Figure 3: needs a timing layer of drive LIFs, i.e. "
+              "--arch neuromod_grouped, or timing_grouped under --drive_source cpg_lif)")
+        return
+    group_cols = [list(c) for c in model.group_cols]
+    with npj_style():
+        t0, t1 = _npj_window(restarts, period, NPJ_FIG3A_CYCLES, len(spikes))
+        x = cycle_axis(phase[t0:t1], phase_zero)
+        for nm in _split(args.pub_align_gaits) or [all_names[0]]:
+            gi = resolve_gaits([nm], all_names, "--pub_align_gaits")[0]
+            pred, _ = predict_and_membranes(model, spikes[:t1], gi, device, t0, tgt_range,
+                                            keep_membranes=False)
+            fig_npj_timing_alignment(
+                spikes[t0:t1], x, np.asarray(pred), _npj_drive(model, spikes, gi, device,
+                                                               t0, t1),
+                tables[gi], leg_cols, group_cols, out_dir,
+                f"npj_fig3a_timing_alignment_{all_names[gi]}",
+                legs=npj_fig3a_legs(all_names[gi]))
+        names = _split(args.pub_group_gaits) or []
+        if names:
+            t0, t1 = _npj_window(restarts, period, NPJ_FIG3B_CYCLES, len(spikes))
+            x = cycle_axis(phase[t0:t1], phase_zero)
+            gis = resolve_gaits(names, all_names, "--pub_group_gaits")
+            panels = [(npj_gait_label(all_names[gi]), x,
+                       _npj_drive(model, spikes, gi, device, t0, t1)) for gi in gis]
+            fig_npj_timing_grouping(panels, spikes.shape[1], leg_cols, group_cols, out_dir,
+                                    "npj_fig3b_timing_grouping_" +
+                                    "_".join(all_names[gi] for gi in gis))
+
+
+def _npj_free_run(model, spikes, gaits, device, tgt_range):
+    """Free-run from zero state over spikes (L, C), output in degrees (L, J). gaits: (L,)
+    int gait indices, or (L, max_gaits) float gait vectors (neuromod only)."""
+    lo, hi = tgt_range
+    x = torch.as_tensor(spikes, dtype=torch.float32, device=device).unsqueeze(1)
+    g = np.asarray(gaits)
+    gg = (torch.as_tensor(g.astype(np.int64), device=device).unsqueeze(1) if g.ndim == 1
+          else torch.as_tensor(g.astype(np.float32), device=device).unsqueeze(1))
+    with torch.no_grad():
+        y = model(x, gg)[0]
+    return y[:, 0].cpu().numpy() * (hi - lo) / 2.0 + (hi + lo) / 2.0
+
+
+def _rmse(a, b):
+    return float(np.sqrt(np.mean((np.asarray(a) - np.asarray(b)) ** 2)))
+
+
+def _npj_figure_4(model, cfg, spikes, phase, restarts, period, tables, all_names, leg_cols,
+                  device, tgt_range, phase_zero, out_dir, args):
+    """NPJ Figure 4: 4a reconstruction (--pub_recon_gaits) + RMSE bars, 4b transitions
+    (--pub_transition_seq) + settling times, 4c gait mix (--pub_mix_gaits, --pub_mix_alpha)
+    + RMSE vs alpha. Every RMSE is over all joints and the NPJ_RMSE_CYCLES window that
+    starts with 4a's plotted window."""
+    cols = list(leg_cols[NPJ_FIG4_LEG])
+    jn = joint_type_names(len(cols))
+    G = len(all_names)
+    with npj_style():
+        # ── steady free runs of every gait: 4a, the RMSE bars, the settling bands ──
+        t0, t1 = _npj_window(restarts, period, NPJ_RMSE_CYCLES, len(spikes))
+        ph = phase[t0:t1]
+        x = cycle_axis(ph, phase_zero)
+        n_show = int(np.searchsorted(x, NPJ_FIG4_CYCLES - 1e-9))
+        gts = {g: gt_degrees(tables, ph, g, phase_zero) for g in range(G)}
+        preds = {g: _npj_free_run(model, spikes[:t1], np.full(t1, g), device,
+                                  tgt_range)[t0:] for g in range(G)}
+        rmse = {g: _rmse(preds[g], gts[g]) for g in range(G)}
+        stored = cfg_get(cfg, "per_joint_rmse_deg")
+        print(f"    RMSE over all joints, {NPJ_RMSE_CYCLES:g} cycles from step {t0} (deg)"
+              + ("; 'stored' = the config's per_joint_rmse_deg pooled the same way, from "
+                 "the end-of-training visualization (a different window)" if stored else ""))
+        for g in range(G):
+            st = ""
+            if stored is not None and g < len(stored):
+                st = f"   stored {float(np.sqrt(np.mean(np.square(stored[g])))):6.2f}"
+            print(f"      {all_names[g]:<18} {rmse[g]:6.2f}{st}")
+        print(f"      {'mean +- sd':<18} {np.mean(list(rmse.values())):6.2f} +- "
+              f"{np.std(list(rmse.values())):.2f}")
+
+        shown = resolve_gaits(_split(args.pub_recon_gaits) or [], all_names,
+                              "--pub_recon_gaits")
+        fig_npj_reconstruction(
+            [(npj_gait_label(all_names[g]), x[:n_show], preds[g][:n_show][:, cols],
+              gts[g][:n_show][:, cols]) for g in shown], jn, out_dir,
+            "npj_fig4a_reconstruction_" + "_".join(all_names[g] for g in shown))
+        fig_npj_rmse_bars([(npj_gait_label(all_names[g]), rmse[g], g in shown) for g in range(G)],
+                          out_dir, "npj_fig4a_rmse")
+
+        # ── 4b: one free run through the sequence, random segment lengths ──
+        seq = resolve_gaits(_split(args.pub_transition_seq) or [], all_names,
+                            "--pub_transition_seq")
+        if len(seq) < 2:
+            raise SystemExit("--pub_transition_seq needs at least two gaits")
+        lens = transition_schedule(len(seq), period, *NPJ_FIG4B_SEG_CYCLES,
+                                   args.transition_seed)
+        tb = restart_at_or_after(restarts, int(round(NPJ_WARM_CYCLES * period)))
+        tot = int(lens.sum())
+        if tb + tot > len(spikes):
+            raise SystemExit(f"NPJ Figure 4b needs {tb + tot} replayed steps; raise --n_steps.")
+        g_step = np.r_[np.full(tb, seq[0]), np.repeat(seq, lens)]
+        pred_b = _npj_free_run(model, spikes[:tb + tot], g_step, device, tgt_range)[tb:]
+        phb = phase[tb:tb + tot]
+        xb = cycle_axis(phb, phase_zero)
+        tgt_b = np.empty_like(pred_b)
+        for g in set(seq):
+            m = g_step[tb:] == g
+            tgt_b[m] = gt_degrees(tables, phb, g, phase_zero)[m]
+        starts = np.r_[0, np.cumsum(lens)[:-1]]
+        win = max(int(round(period / (2 * spikes.shape[1]))), 1)
+        levels = {g: steady_level(np.sqrt(np.mean((preds[g] - gts[g]) ** 2, axis=1)), win)
+                  for g in range(G)}
+        st_b, size_b = _npj_settle_switches(
+            pred_b, {g: gt_degrees(tables, phb, g, phase_zero) for g in set(seq)}, seq,
+            lens, period, spikes.shape[1], levels)
+        for k in range(1, len(seq)):
+            s_k = "never" if st_b[k - 1] is None else f"{st_b[k - 1]} steps"
+            print(f"    4b switch {k}: {all_names[seq[k - 1]]} -> {all_names[seq[k]]} at "
+                  f"cycle {xb[starts[k]]:.2f} (table phase {xb[starts[k]] % 1:.2f}): "
+                  f"switch size {size_b[k - 1]:.1f} deg, settled {s_k}")
+        fig_npj_transitions(xb, pred_b[:, cols], tgt_b[:, cols], [float(xb[a]) for a in starts],
+                            [npj_gait_label(all_names[g]) for g in seq], jn, out_dir,
+                            "npj_fig4b_transitions")
+
+        # ── 4b side plot: settling time over many random switches ──
+        _npj_settling(model, cfg, period, tables, all_names, levels, device, tgt_range,
+                      phase_zero, out_dir, args, spikes.shape[1])
+
+        # ── 4c: gait vector blends ──
+        if not hasattr(model, "gait_vector"):
+            print("    (skipping NPJ Figure 4c: this model takes no float gait vector; "
+                  "needs --arch neuromod_grouped)")
+            return
+        mix = resolve_gaits(_split(args.pub_mix_gaits) or [], all_names, "--pub_mix_gaits")
+        if len(mix) != 2 or mix[0] == mix[1]:
+            raise SystemExit("--pub_mix_gaits needs two different gaits, e.g. tripod,tripod_left")
+        a_mid = float(args.pub_mix_alpha)
+        if not 0.0 < a_mid < 1.0:
+            raise SystemExit("--pub_mix_alpha must be strictly between 0 and 1")
+        gA, gB = mix
+        M = int(model.max_gaits)
+        alphas = sorted({*NPJ_MIX_ALPHAS, a_mid})
+        res = {}
+        for a in alphas:
+            Wv = np.zeros((t1, M), np.float32)
+            Wv[:, gA] = 1.0 - a
+            Wv[:, gB] = a
+            p = _npj_free_run(model, spikes[:t1], Wv, device, tgt_range)[t0:]
+            tg = (1.0 - a) * gts[gA] + a * gts[gB]
+            res[a] = (p, tg, _rmse(p, tg), min(_rmse(tg, gts[gA]), _rmse(tg, gts[gB])))
+        # A one-hot float vector must reproduce the index run exactly.
+        print(f"    4c check, float one-hot vs index run: alpha 0 {res[0.0][2]:.4f} vs "
+              f"{rmse[gA]:.4f}, alpha 1 {res[1.0][2]:.4f} vs {rmse[gB]:.4f} deg")
+        print(f"    4c RMSE over all joints vs the blended target (deg); 'from nearest' = the "
+              f"blend vs the nearer trained gait")
+        for a in alphas:
+            print(f"      alpha {a:4.2f}: SNN {res[a][2]:6.2f}   blend from nearest "
+                  f"{res[a][3]:6.2f}")
+        la, lb = npj_gait_label(all_names[gA]), npj_gait_label(all_names[gB])
+        show = [(0.0, f"\u03b1 = 0 ({la})"), (a_mid, f"\u03b1 = {a_mid:g}"),
+                (1.0, f"\u03b1 = 1 ({lb})")]
+        fig_npj_gait_mix([(a, t, x[:n_show], res[a][0][:n_show][:, cols],
+                           res[a][1][:n_show][:, cols]) for a, t in show],
+                         (la, lb), [a_mid], jn, out_dir,
+                         f"npj_fig4c_gait_mix_{all_names[gA]}_{all_names[gB]}")
+        fig_npj_mix_rmse(alphas, [res[a][2] for a in alphas], out_dir,
+                         f"npj_fig4c_mix_rmse_{all_names[gA]}_{all_names[gB]}")
+
+
+def _npj_settle_switches(pred, gt_of, seq, lens, period, n_cpg, levels):
+    """Settling times (steps; None = censored) of the switches in one free run.
+
+    pred (n, J) deg over the run; gt_of[g] (n, J) gait g's target over the same steps; seq,
+    lens the gaits and their segment lengths. Error = per-step RMS over all joints vs the
+    active gait. Tolerance band of switch k = the new gait's steady level (levels[g], P95
+    of the smoothed steady error) + NPJ_SETTLE_TOL x the switch size, the RMS change of
+    the target itself over the first cycle (old gait's target vs new's, same steps).
+    Smoothing: half an inter-burst gap. Hold: NPJ_SETTLE_HOLD_CYCLES.
+    Returns (settle, size): per switch, settling steps and switch size (deg).
+    """
+    starts = np.r_[0, np.cumsum(lens)[:-1]]
+    ends = np.cumsum(lens)
+    g_step = np.repeat(seq, lens)
+    tgt = np.empty_like(pred)
+    for g in set(seq):
+        m = g_step == g
+        tgt[m] = gt_of[g][m]
+    err = np.sqrt(np.mean((pred - tgt) ** 2, axis=1))
+    one = int(round(period))
+    size, tol = [], []
+    for k in range(1, len(seq)):
+        a = int(starts[k]); b = min(a + one, int(ends[k]))
+        d = float(np.sqrt(np.mean((gt_of[seq[k - 1]][a:b] - gt_of[seq[k]][a:b]) ** 2)))
+        size.append(d)
+        tol.append(levels[seq[k]] + NPJ_SETTLE_TOL * d)
+    win = max(int(round(period / (2 * n_cpg))), 1)
+    st = settling_times(err, starts[1:], ends[1:], tol, win,
+                        int(round(NPJ_SETTLE_HOLD_CYCLES * period)))
+    return st, size
+
+
+def _npj_settling(model, cfg, period, tables, all_names, levels, device, tgt_range,
+                  phase_zero, out_dir, args, n_cpg):
+    """Settling time after NPJ_SETTLE_SWITCHES random switches (random gaits, never the
+    same twice in a row; segments of --transition_min/max_cycles), on a fresh replay long
+    enough for them, by _npj_settle_switches. Compared with the wait until the next cycle
+    start that a controller switching only there would have for the same command."""
+    G = len(all_names)
+    rng = np.random.default_rng(args.transition_seed)
+    seq = [int(rng.integers(G))]
+    while len(seq) < NPJ_SETTLE_SWITCHES + 1:
+        g = int(rng.integers(G))
+        if g != seq[-1]:
+            seq.append(g)
+    lens = transition_schedule(len(seq), period, args.transition_min_cycles,
+                               args.transition_max_cycles, args.transition_seed + 1)
+    warm = int(round(NPJ_WARM_CYCLES * period))
+    need = warm + int(lens.sum()) + int(3 * period)
+    print(f"    settling: replaying {need} steps for {NPJ_SETTLE_SWITCHES} switches ...")
+    spk, _, _, ph, _, rs = replay_from_restart(cfg, need, phase_zero)
+    t0 = restart_at_or_after(rs, warm)
+    tot = int(lens.sum())
+    phw = ph[t0:t0 + tot]
+    if np.isnan(phw).any():
+        raise SystemExit("settling: CPG phase undefined in the window; the replay is too short.")
+    g_step = np.r_[np.full(t0, seq[0]), np.repeat(seq, lens)]
+    pred = _npj_free_run(model, spk[:t0 + tot], g_step, device, tgt_range)[t0:]
+    gt_of = {g: gt_degrees(tables, phw, g, phase_zero) for g in set(seq)}
+    st, size = _npj_settle_switches(pred, gt_of, seq, lens, period, n_cpg, levels)
+    starts = np.r_[0, np.cumsum(lens)[:-1]]
+    wait = [restart_at_or_after(rs, t0 + int(a)) - (t0 + int(a)) for a in starts[1:]]
+    ok = [s for s in st if s is not None]
+    n_cens = len(st) - len(ok)
+    q = np.percentile(ok, [25, 50, 75]) if ok else [np.nan] * 3
+    qw = np.percentile(wait, [25, 50, 75])
+    print(f"    settling (steps; band = steady P95 + {NPJ_SETTLE_TOL:g} x switch size, held "
+          f"{NPJ_SETTLE_HOLD_CYCLES:g} cycle): median {q[1]:.0f} (IQR {q[0]:.0f}-{q[2]:.0f}) "
+          f"over {len(ok)} switches, mean {np.mean(ok) if ok else np.nan:.0f}; wait for a "
+          f"cycle start: median {qw[1]:.0f} (IQR {qw[0]:.0f}-{qw[2]:.0f}); period {period:.0f}")
+    if n_cens:
+        print(f"    WARNING: {n_cens} of {len(st)} switches never settled within their "
+              f"segment; they are left out of the plot, which therefore understates "
+              f"settling time.")
+    fig_npj_settling(ok, wait, out_dir, "npj_fig4b_settling")
 
 
 def _split(v):
