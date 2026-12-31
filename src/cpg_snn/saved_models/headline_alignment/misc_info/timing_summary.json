@@ -1,0 +1,3635 @@
+{
+  "source": {
+    "model_dir": "/cerna/home/connor.marsh/rospider_enigma/src/cpg_snn/leg_grouped_timing/outputs/6_neuromod_grouped/headline_model_64_seed2",
+    "ckpt": "best_model.pt",
+    "cfg": "cpg_lif_snn_config.json",
+    "arch": "neuromod_grouped"
+  },
+  "cpg": {
+    "period_measured": 154.0,
+    "period_from_config": 154.0,
+    "burst_isi_threshold": 20.61081213361683,
+    "n_steps": 6560,
+    "warm_steps": 616
+  },
+  "window": {
+    "t_lo": 616,
+    "t_hi": 1078
+  },
+  "alignment": {
+    "tripod": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 35.42469512195122,
+        "mean_phase": 0.6520672174714355,
+        "R": 0.27539721052313404,
+        "leg_fundamental_phase": 0.5950051880124025,
+        "residual_cycles": 0.05706202945903294,
+        "residual_steps": 8.787552536691072,
+        "alignment_velocity": 0.2492301096454897,
+        "alignment_corner": 0.005454838448280375,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.20551823413546577,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.27418904498497754,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.36715405150788916,
+            "rate_pct": 0.3,
+            "velocity_level": 0.4,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.9601713536788568,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2742419160502601,
+            "rate_pct": 0.45,
+            "velocity_level": 0.3,
+            "rate_level": 0.4,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 25.025,
+        "mean_phase": 0.09781818282393408,
+        "R": 0.37503477887356146,
+        "leg_fundamental_phase": 0.09838301824846643,
+        "residual_cycles": -0.0005648354245323395,
+        "residual_steps": -0.08698465537798028,
+        "alignment_velocity": 0.3034281128213686,
+        "alignment_corner": -0.014766778412071632,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.9041427424824434,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.25980843124403286,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.1749434051689506,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.24218797211503582,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2825889573843998,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 22.841768292682925,
+        "mean_phase": 0.7674703881956666,
+        "R": 0.38022097481679945,
+        "leg_fundamental_phase": 0.6099605848963849,
+        "residual_cycles": 0.15750980329928166,
+        "residual_steps": 24.256509708089375,
+        "alignment_velocity": 0.25715158477439926,
+        "alignment_corner": 0.008456439298042418,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.2163365149768498,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.2851083442917758,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3205660714768951,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.3,
+            "velocity_level": 1.0,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.7813404638500696,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.30434159727954146,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 24.90762195121951,
+        "mean_phase": 0.7548232838907459,
+        "R": 0.2589887686941026,
+        "leg_fundamental_phase": 0.6074944570947876,
+        "residual_cycles": 0.14732882679595838,
+        "residual_steps": 22.68863932657759,
+        "alignment_velocity": -0.08664258842128751,
+        "alignment_corner": -0.06781654843402501,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.45,
+            "velocity_level": 1.0,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.8904932421106694,
+            "rate_pct": 0.1,
+            "velocity_level": 1.0,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.24737626571318744,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 0.2,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.17226841888272412,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2449633424870067,
+            "rate_pct": 1.0,
+            "velocity_level": 0.2,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2779231908091861,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 38.21829268292683,
+        "mean_phase": 0.3553510051784893,
+        "R": 0.39616571230121095,
+        "leg_fundamental_phase": 0.6034143874806039,
+        "residual_cycles": -0.24806338230211467,
+        "residual_steps": -38.20176087452566,
+        "alignment_velocity": -0.04394945998049113,
+        "alignment_corner": -0.04578991702384909,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.1661858666258345,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.22652601919472246,
+            "rate_pct": 1.0,
+            "velocity_level": 0.2,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3382827847056823,
+            "rate_pct": 1.0,
+            "velocity_level": 0.3,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.955223340980676,
+            "rate_pct": 0.0,
+            "velocity_level": 1.0,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.21958092394351017,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 25.47103658536585,
+        "mean_phase": 0.9698550302960509,
+        "R": 0.5116062297986999,
+        "leg_fundamental_phase": 0.5936046375238888,
+        "residual_cycles": 0.3762503927721621,
+        "residual_steps": 57.94256048691297,
+        "alignment_velocity": 0.03931595188514377,
+        "alignment_corner": -0.007451132752686924,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.9183071619714832,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.1,
+            "velocity_level": 1.0,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3544856268763773,
+            "rate_pct": 0.0,
+            "velocity_level": 0.4,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.24128058898719318,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 0.2,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.35210844922668827,
+            "rate_pct": 0.0,
+            "velocity_level": 0.4,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.3632173200626336,
+            "rate_pct": 1.0,
+            "velocity_level": 0.4,
+            "rate_level": 1.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      }
+    ],
+    "tripod_backwards": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 32.02073170731707,
+        "mean_phase": 0.17930070481468466,
+        "R": 0.1481064338424128,
+        "leg_fundamental_phase": 0.6074944570947876,
+        "residual_cycles": -0.4281937522801029,
+        "residual_steps": -65.94183785113584,
+        "alignment_velocity": 0.16146307429398324,
+        "alignment_corner": -0.004645639235135179,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.8904930802033946,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.24737626727730128,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.17226847314835433,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2449633389831137,
+            "rate_pct": 1.0,
+            "velocity_level": 0.2,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.27792312605617914,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 27.959451219512193,
+        "mean_phase": 0.6248630512778144,
+        "R": 0.4306551082208089,
+        "leg_fundamental_phase": 0.10341438748060403,
+        "residual_cycles": -0.47855133620278956,
+        "residual_steps": -73.6969057752296,
+        "alignment_velocity": 0.41613442407676265,
+        "alignment_corner": 0.006535745574715674,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.16618596009291486,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.22652597294513058,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3382827421575113,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.9552233333597888,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.21958099500516662,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 23.428658536585363,
+        "mean_phase": 0.9323207658937621,
+        "R": 0.2976005514881491,
+        "leg_fundamental_phase": 0.5936046375238888,
+        "residual_cycles": 0.3387161283698733,
+        "residual_steps": 52.16228376896049,
+        "alignment_velocity": -0.0712747953006507,
+        "alignment_corner": -0.04129223032913369,
+        "alignment_rate": 0.0,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.9183071811964829,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.2,
+            "velocity_level": 1.0,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3544856688970941,
+            "rate_pct": 0.13333333333333333,
+            "velocity_level": 0.4,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.2412805589587388,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.3521084912430252,
+            "rate_pct": 0.0,
+            "velocity_level": 0.4,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.3632174212006652,
+            "rate_pct": 1.0,
+            "velocity_level": 0.4,
+            "rate_level": 1.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 29.579268292682926,
+        "mean_phase": 0.5055999786820287,
+        "R": 0.5027889002458943,
+        "leg_fundamental_phase": 0.5950051880124025,
+        "residual_cycles": -0.08940520933037388,
+        "residual_steps": -13.768402236877577,
+        "alignment_velocity": 0.18653591354954668,
+        "alignment_corner": -0.004404518329312659,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.20551815432224685,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.27418896697461204,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.36715399518779085,
+            "rate_pct": 1.0,
+            "velocity_level": 0.4,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.9601711253892751,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2742418768243996,
+            "rate_pct": 0.05,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 26.597865853658536,
+        "mean_phase": 0.21412309535011853,
+        "R": 0.3545531765011061,
+        "leg_fundamental_phase": 0.5983830182484664,
+        "residual_cycles": -0.38425992289834787,
+        "residual_steps": -59.17602812634557,
+        "alignment_velocity": 0.2856713845498003,
+        "alignment_corner": -0.01479984799362056,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.9041427995355117,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.25980839463969074,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.17494341351540874,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.24218799283793327,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2825889296304739,
+            "rate_pct": 0.15,
+            "velocity_level": 0.3,
+            "rate_level": 0.1,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 22.865243902439023,
+        "mean_phase": 0.722886481366629,
+        "R": 0.4360712328519615,
+        "leg_fundamental_phase": 0.6099605848963849,
+        "residual_cycles": 0.11292589647024409,
+        "residual_steps": 17.39058805641759,
+        "alignment_velocity": 0.3400871523319283,
+        "alignment_corner": 0.030685362782877076,
+        "alignment_rate": 0.5,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.2163365207173136,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.2851083571326336,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3205661686103931,
+            "rate_pct": 0.1,
+            "velocity_level": 0.3,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.7813404347905495,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.3043416408506161,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          }
+        ],
+        "dead": false
+      }
+    ],
+    "tripod_right": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 26.10487804878049,
+        "mean_phase": 0.14006706963214136,
+        "R": 0.3489236822094035,
+        "leg_fundamental_phase": 0.11179334770539395,
+        "residual_cycles": 0.028273721926747375,
+        "residual_steps": 4.3541531767190955,
+        "alignment_velocity": 0.2922335128707332,
+        "alignment_corner": -0.015999764760089727,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.9456052833976595,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3038173481511629,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.19137266651796314,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2551080189985952,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2721138562238841,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 32.396341463414636,
+        "mean_phase": 0.7178854472236631,
+        "R": 0.3644573554738906,
+        "leg_fundamental_phase": 0.6574074074074074,
+        "residual_cycles": 0.06047803981625566,
+        "residual_steps": 9.313618131703372,
+        "alignment_velocity": 0.057006009478836765,
+        "alignment_corner": -0.007803325171156309,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.29557980005432044,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.17813256172826908,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.21215386922576074,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.6861116963311226,
+            "rate_pct": 1.0,
+            "velocity_level": 0.5,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.49963792412373415,
+            "rate_pct": 0.45,
+            "velocity_level": 0.5,
+            "rate_level": 0.4,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 26.034451219512196,
+        "mean_phase": 0.054920513710666564,
+        "R": 0.4431329906701235,
+        "leg_fundamental_phase": 0.611793347322693,
+        "residual_cycles": 0.44312716638797356,
+        "residual_steps": 68.24158362374793,
+        "alignment_velocity": 0.2783440718125217,
+        "alignment_corner": -0.013382063799530363,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.9456052893203262,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3038173491905255,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.19137266608133932,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2551080222254078,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.27211385351786527,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 34.6265243902439,
+        "mean_phase": 0.3269422744754908,
+        "R": 0.34074653693116386,
+        "leg_fundamental_phase": 0.09175037934360329,
+        "residual_cycles": 0.23519189513188743,
+        "residual_steps": 36.219551850310665,
+        "alignment_velocity": -0.12186386642462302,
+        "alignment_corner": -0.04757969916775591,
+        "alignment_rate": 0.0,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.2101972112674161,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.2938338412065445,
+            "rate_pct": 1.0,
+            "velocity_level": 0.3,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.4040519516994172,
+            "rate_pct": 1.0,
+            "velocity_level": 0.4,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.9635623630871146,
+            "rate_pct": 0.2,
+            "velocity_level": 1.0,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.28013138992483966,
+            "rate_pct": 0.45,
+            "velocity_level": 0.3,
+            "rate_level": 0.4,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 23.921646341463415,
+        "mean_phase": 0.9856535692985141,
+        "R": 0.47258562019381634,
+        "leg_fundamental_phase": 0.01851851851851854,
+        "residual_cycles": -0.03286494922000438,
+        "residual_steps": -5.061202179880675,
+        "alignment_velocity": 0.03152368063117458,
+        "alignment_corner": -0.014551801640745073,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.8588999771946624,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.6450606491255766,
+            "rate_pct": 0.5,
+            "velocity_level": 0.5,
+            "rate_level": 0.5,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.23042914757197688,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.14164664576087854,
+            "rate_pct": 0.0,
+            "velocity_level": 0.1,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.17884690019080637,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 20.048170731707316,
+        "mean_phase": 0.5198309210069754,
+        "R": 0.5277873920061382,
+        "leg_fundamental_phase": 0.5917503793029684,
+        "residual_cycles": -0.071919458295993,
+        "residual_steps": -11.075596577582921,
+        "alignment_velocity": 0.31867166771169375,
+        "alignment_corner": 0.017295236458367426,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.21019720713402593,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.29383383363979443,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.40405195950878314,
+            "rate_pct": 0.2,
+            "velocity_level": 0.4,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.9635623606808436,
+            "rate_pct": 0.3,
+            "velocity_level": 1.0,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.28013139005967297,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      }
+    ],
+    "tripod_left": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 26.903048780487804,
+        "mean_phase": 0.639134035518075,
+        "R": 0.5651295551410973,
+        "leg_fundamental_phase": 0.09175037934360329,
+        "residual_cycles": -0.4526163438255284,
+        "residual_steps": -69.70291694913138,
+        "alignment_velocity": 0.42423151625547734,
+        "alignment_corner": 0.014884465879458655,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.21019724968723721,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.29383389956436345,
+            "rate_pct": 0.1,
+            "velocity_level": 0.3,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.4040519323432351,
+            "rate_pct": 0.3,
+            "velocity_level": 0.4,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.9635624838680485,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.28013142208441827,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 21.08109756097561,
+        "mean_phase": 0.07136251235785503,
+        "R": 0.41960316100908424,
+        "leg_fundamental_phase": 0.5185185185185186,
+        "residual_cycles": -0.4471560061606636,
+        "residual_steps": -68.86202494874219,
+        "alignment_velocity": 0.020080535437008693,
+        "alignment_corner": 0.007331645369180014,
+        "alignment_rate": 0.5,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.8588998930623257,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.6450606641985553,
+            "rate_pct": 0.5,
+            "velocity_level": 0.5,
+            "rate_level": 0.5,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.23042915750764545,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.14164661604562778,
+            "rate_pct": 0.1,
+            "velocity_level": 0.1,
+            "rate_level": 0.1,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.17884690502933773,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.0,
+            "velocity_level": 1.0,
+            "rate_level": 0.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 24.860670731707316,
+        "mean_phase": 0.8043120204085858,
+        "R": 0.42914745054330544,
+        "leg_fundamental_phase": 0.5917503793029684,
+        "residual_cycles": 0.21256164110561748,
+        "residual_steps": 32.73449273026509,
+        "alignment_velocity": 0.1965102571181013,
+        "alignment_corner": -0.023508289178807824,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.21019724555385136,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.2938338919976136,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.40405194015261575,
+            "rate_pct": 0.2,
+            "velocity_level": 0.4,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.3,
+            "velocity_level": 1.0,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.9635624814617757,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2801314222192511,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 31.692073170731707,
+        "mean_phase": 0.2302620752374055,
+        "R": 0.3834063608358363,
+        "leg_fundamental_phase": 0.11179334770539395,
+        "residual_cycles": 0.11846872753201154,
+        "residual_steps": 18.244184039929777,
+        "alignment_velocity": 0.3476858839474235,
+        "alignment_corner": 0.007207907825731512,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.9456052801829782,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.30381732754955243,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 0.3,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.19137264199600043,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2551080075843199,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.27211391784022715,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 22.442682926829267,
+        "mean_phase": 0.6219174730440713,
+        "R": 0.4385844148263677,
+        "leg_fundamental_phase": 0.15740740740740744,
+        "residual_cycles": 0.46451006563666386,
+        "residual_steps": 71.53455010804623,
+        "alignment_velocity": 0.08569100656324319,
+        "alignment_corner": 0.04845660187032402,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.2955798317359271,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.17813256487300458,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.21215381750915002,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.6861117664483001,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 0.5,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.49963794646979964,
+            "rate_pct": 0.0,
+            "velocity_level": 0.5,
+            "rate_level": 0.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 27.677743902439023,
+        "mean_phase": 0.18166191524983663,
+        "R": 0.5899250879678795,
+        "leg_fundamental_phase": 0.611793347322693,
+        "residual_cycles": -0.4301314320728563,
+        "residual_steps": -66.24024053921987,
+        "alignment_velocity": 0.44535448324468396,
+        "alignment_corner": 0.01624049612282231,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.945605286105637,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3038173285889121,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 0.3,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.19137264155941464,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.25510801081112205,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.272113915134244,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          }
+        ],
+        "dead": false
+      }
+    ],
+    "ripple": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 25.77621951219512,
+        "mean_phase": 0.776855344476344,
+        "R": 0.5106920698874432,
+        "leg_fundamental_phase": 0.42954257994224965,
+        "residual_cycles": 0.3473127645340943,
+        "residual_steps": 53.48616573825053,
+        "alignment_velocity": 0.4587051199223529,
+        "alignment_corner": 0.017792408945855327,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.24258843844171338,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.1833797042058955,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.2483551983424806,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.3473126451570903,
+            "rate_pct": 0.1,
+            "velocity_level": 0.3,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.9278846700628548,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 23.053048780487803,
+        "mean_phase": 0.13280410550752725,
+        "R": 0.376720849256117,
+        "leg_fundamental_phase": 0.09838301824846643,
+        "residual_cycles": 0.03442108725906079,
+        "residual_steps": 5.300847437895362,
+        "alignment_velocity": 0.35300441053794746,
+        "alignment_corner": -0.010612363580748478,
+        "alignment_rate": 0.5,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.9041427424824434,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.25980843124403286,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.1749434051689506,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.24218797211503582,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2825889573843998,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 20.071646341463413,
+        "mean_phase": 0.44356266731440286,
+        "R": 0.4243704643065282,
+        "leg_fundamental_phase": 0.776096365007404,
+        "residual_cycles": -0.3325336976930011,
+        "residual_steps": -51.210189444722175,
+        "alignment_velocity": 0.49121487863518165,
+        "alignment_corner": -0.01683144483719054,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.26465990834683406,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.3068989430739441,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.8108148109927844,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2957584609088509,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.20362219823213173,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 43.10121951219512,
+        "mean_phase": 0.14623453546103843,
+        "R": 0.3314234837771303,
+        "leg_fundamental_phase": 0.7760963637913602,
+        "residual_cycles": 0.37013817166967833,
+        "residual_steps": 57.001278437130466,
+        "alignment_velocity": 0.16408266649358763,
+        "alignment_corner": -0.029989919041772273,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.8270009699718565,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.2844662069589239,
+            "rate_pct": 1.0,
+            "velocity_level": 0.3,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.19644887629559632,
+            "rate_pct": 1.0,
+            "velocity_level": 0.2,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.2735687699798654,
+            "rate_pct": 0.1,
+            "velocity_level": 0.3,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.3007720288112193,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 31.19908536585366,
+        "mean_phase": 0.2831140953353032,
+        "R": 0.48270894161392097,
+        "leg_fundamental_phase": 0.6034143874806039,
+        "residual_cycles": -0.32030029214530076,
+        "residual_steps": -49.32624499037632,
+        "alignment_velocity": -0.22165618811806886,
+        "alignment_corner": -0.06294109665079373,
+        "alignment_rate": 0.0,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.1661858666258345,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.22652601919472246,
+            "rate_pct": 1.0,
+            "velocity_level": 0.2,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3382827847056823,
+            "rate_pct": 1.0,
+            "velocity_level": 0.3,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.3,
+            "velocity_level": 1.0,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.955223340980676,
+            "rate_pct": 0.0,
+            "velocity_level": 1.0,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.21958092394351017,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 30.11920731707317,
+        "mean_phase": 0.3489847969679784,
+        "R": 0.4305004090621365,
+        "leg_fundamental_phase": 0.42707645214065204,
+        "residual_cycles": -0.07809165517267364,
+        "residual_steps": -12.02611489659174,
+        "alignment_velocity": 0.38235982122533874,
+        "alignment_corner": 0.008348055432557793,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.37722543043292006,
+            "rate_pct": 0.0,
+            "velocity_level": 0.4,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.9534691835942959,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.3320915736223995,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.23372605016286993,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.3204091327975834,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          }
+        ],
+        "dead": false
+      }
+    ],
+    "ripple_backwards": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 28.921951219512195,
+        "mean_phase": 0.9638939653328327,
+        "R": 0.5178097028794657,
+        "leg_fundamental_phase": 0.7760963637913602,
+        "residual_cycles": 0.18779760154147251,
+        "residual_steps": 28.920830637386768,
+        "alignment_velocity": 0.40251778326863147,
+        "alignment_corner": 0.007338446134226502,
+        "alignment_rate": 0.5,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.827000914901681,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.2844662375802792,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.19644891400812037,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.2735687663412005,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.3007721389829401,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 28.96890243902439,
+        "mean_phase": 0.5997179850610733,
+        "R": 0.4024739633125379,
+        "leg_fundamental_phase": 0.10341438748060403,
+        "residual_cycles": 0.49630359758046927,
+        "residual_steps": 76.43075402739227,
+        "alignment_velocity": 0.39035928545234044,
+        "alignment_corner": -0.0019540404367633505,
+        "alignment_rate": 0.5,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.16618596009291486,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.22652597294513058,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.3382827421575113,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.9552233333597888,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.21958099500516662,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 22.560060975609755,
+        "mean_phase": 0.21902408177304916,
+        "R": 0.4503306822321431,
+        "leg_fundamental_phase": 0.42707645214065204,
+        "residual_cycles": -0.20805237036760288,
+        "residual_steps": -32.04006503661084,
+        "alignment_velocity": 0.3161159793770357,
+        "alignment_corner": 0.025233074164875087,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.3772255474089558,
+            "rate_pct": 0.2,
+            "velocity_level": 0.4,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.9534691021659465,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 1.0,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.3320915846747216,
+            "rate_pct": 0.1,
+            "velocity_level": 0.3,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2337260415996016,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.32040910492725844,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 25.353658536585364,
+        "mean_phase": 0.7369515320653022,
+        "R": 0.40597642146154145,
+        "leg_fundamental_phase": 0.42954257994224965,
+        "residual_cycles": 0.3074089521230525,
+        "residual_steps": 47.34097862695009,
+        "alignment_velocity": 0.2616598110345901,
+        "alignment_corner": 0.004933449527867756,
+        "alignment_rate": 0.6666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.24258844824589218,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.1833796327593006,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.2483552252692925,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.3473126948850727,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 0.3,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.9278848887247911,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 33.12408536585366,
+        "mean_phase": 0.16244040951087552,
+        "R": 0.35747361661620425,
+        "leg_fundamental_phase": 0.5983830182484664,
+        "residual_cycles": -0.4359426087375909,
+        "residual_steps": -67.135161745589,
+        "alignment_velocity": 0.2986166905803295,
+        "alignment_corner": -0.002993329445734463,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.9041427995355117,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.25980839463969074,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.17494341351540874,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.24218799283793327,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2825889296304739,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 20.541158536585364,
+        "mean_phase": 0.5181227695142804,
+        "R": 0.4957364968234372,
+        "leg_fundamental_phase": 0.776096365007404,
+        "residual_cycles": -0.2579735954931236,
+        "residual_steps": -39.727933705941034,
+        "alignment_velocity": 0.3925340007478143,
+        "alignment_corner": 0.021748860111343044,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.26465991408837375,
+            "rate_pct": 0.1,
+            "velocity_level": 0.3,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.30689883484921715,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 1.0,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.8108148630654113,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2957584366376898,
+            "rate_pct": 0.1,
+            "velocity_level": 0.3,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.20362215918025428,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          }
+        ],
+        "dead": false
+      }
+    ],
+    "ripple_right": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 24.884146341463413,
+        "mean_phase": 0.8112659843658387,
+        "R": 0.2053012171661767,
+        "leg_fundamental_phase": 0.2785580558838408,
+        "residual_cycles": -0.467292071518002,
+        "residual_steps": -71.96297901377231,
+        "alignment_velocity": 0.13721425873020182,
+        "alignment_corner": -0.041960550302860514,
+        "alignment_rate": 0.5,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.8415760931846967,
+            "rate_pct": 0.0,
+            "velocity_level": 1.0,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.31256651746070835,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.20601161750214173,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.282435026696136,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2953304889515039,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 31.38689024390244,
+        "mean_phase": 0.6931883100540768,
+        "R": 0.38009578410025324,
+        "leg_fundamental_phase": 0.6574074074074074,
+        "residual_cycles": 0.03578090264666933,
+        "residual_steps": 5.510259007587077,
+        "alignment_velocity": 0.06436634774836461,
+        "alignment_corner": -0.009018609905339781,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.29557980005432044,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.17813256172826908,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.21215386922576074,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.6861116963311226,
+            "rate_pct": 1.0,
+            "velocity_level": 0.5,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.49963792412373415,
+            "rate_pct": 0.45,
+            "velocity_level": 0.5,
+            "rate_level": 0.4,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 29.508841463414633,
+        "mean_phase": 0.07279636666936609,
+        "R": 0.3391066095664409,
+        "leg_fundamental_phase": 0.4452866577340686,
+        "residual_cycles": -0.37249029106470255,
+        "residual_steps": -57.36350482396419,
+        "alignment_velocity": 0.033734303051948904,
+        "alignment_corner": -0.05344948474738496,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.2903176206137874,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.8977288794165863,
+            "rate_pct": 0.0,
+            "velocity_level": 1.0,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.3138322141036994,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 0.3,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.1991088052549596,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.26290645467532897,
+            "rate_pct": 1.0,
+            "velocity_level": 0.3,
+            "rate_level": 1.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 22.959146341463413,
+        "mean_phase": 0.6504615721041782,
+        "R": 0.3571393947070743,
+        "leg_fundamental_phase": 0.9252436893316431,
+        "residual_cycles": -0.27478211722746493,
+        "residual_steps": -42.3164460530296,
+        "alignment_velocity": 0.04439599809598756,
+        "alignment_corner": -0.02914805727114377,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.24801755138767176,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.19248487886766816,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.28056527503849127,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.389917447546656,
+            "rate_pct": 1.0,
+            "velocity_level": 0.4,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.3,
+            "velocity_level": 1.0,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.9644437195822644,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 23.851219512195122,
+        "mean_phase": 0.9027322259008921,
+        "R": 0.4102217469173817,
+        "leg_fundamental_phase": 0.01851851851851854,
+        "residual_cycles": -0.11578629261762652,
+        "residual_steps": -17.831089063114483,
+        "alignment_velocity": 0.02209312627611034,
+        "alignment_corner": -0.022799720829366883,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.8588999771946624,
+            "rate_pct": 0.2,
+            "velocity_level": 1.0,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.6450606491255766,
+            "rate_pct": 0.5,
+            "velocity_level": 0.5,
+            "rate_level": 0.5,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.23042914757197688,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.14164664576087854,
+            "rate_pct": 0.2,
+            "velocity_level": 0.1,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.17884690019080637,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 27.677743902439023,
+        "mean_phase": 0.3239516751760799,
+        "R": 0.27280413294208505,
+        "leg_fundamental_phase": 0.7584789803818386,
+        "residual_cycles": -0.43452730520575866,
+        "residual_steps": -66.91720500168684,
+        "alignment_velocity": 0.20273233378843947,
+        "alignment_corner": -0.0014043534267392452,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.31159133575161174,
+            "rate_pct": 1.0,
+            "velocity_level": 0.3,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.4013099789792082,
+            "rate_pct": 0.1,
+            "velocity_level": 0.4,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.9677768163365562,
+            "rate_pct": 0.4333333333333333,
+            "velocity_level": 1.0,
+            "rate_level": 0.4,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.31797233746094206,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.22931406081785674,
+            "rate_pct": 0.0,
+            "velocity_level": 0.2,
+            "rate_level": 0.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      }
+    ],
+    "ripple_left": [
+      {
+        "timing_neuron": 0,
+        "row_kind": "sub_network",
+        "cols": [
+          0,
+          1,
+          2
+        ],
+        "feeds_subnets": [
+          0
+        ],
+        "rate_per_cycle": 21.409756097560976,
+        "mean_phase": 0.7341795269319598,
+        "R": 0.22832499087610378,
+        "leg_fundamental_phase": 0.9252436893316431,
+        "residual_cycles": -0.19106416239968338,
+        "residual_steps": -29.42388100955124,
+        "alignment_velocity": 0.2350055201750422,
+        "alignment_corner": 0.01149020518334047,
+        "alignment_rate": 0.16666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.2480175830519102,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.1924848771453206,
+            "rate_pct": 0.13333333333333333,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.2805652452027604,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.38991751091365756,
+            "rate_pct": 0.0,
+            "velocity_level": 0.4,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.9644436510419506,
+            "rate_pct": 0.2,
+            "velocity_level": 1.0,
+            "rate_level": 0.2,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 1,
+        "row_kind": "sub_network",
+        "cols": [
+          3,
+          4,
+          5
+        ],
+        "feeds_subnets": [
+          1
+        ],
+        "rate_per_cycle": 25.09542682926829,
+        "mean_phase": 0.10496776973166619,
+        "R": 0.3234719430254422,
+        "leg_fundamental_phase": 0.5185185185185186,
+        "residual_cycles": -0.4135507487868524,
+        "residual_steps": -63.686815313175266,
+        "alignment_velocity": 0.014594132167514642,
+        "alignment_corner": -0.0004791158619099962,
+        "alignment_rate": 0.5,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.8588998930623257,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.6450606641985553,
+            "rate_pct": 0.5,
+            "velocity_level": 0.5,
+            "rate_level": 0.5,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.23042915750764545,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.14164661604562778,
+            "rate_pct": 0.1,
+            "velocity_level": 0.1,
+            "rate_level": 0.1,
+            "correct": true
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.17884690502933773,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.1,
+            "velocity_level": 1.0,
+            "rate_level": 0.1,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 2,
+        "row_kind": "sub_network",
+        "cols": [
+          6,
+          7,
+          8
+        ],
+        "feeds_subnets": [
+          2
+        ],
+        "rate_per_cycle": 28.100304878048778,
+        "mean_phase": 0.3955706086911774,
+        "R": 0.3587717687238667,
+        "leg_fundamental_phase": 0.7584789803818386,
+        "residual_cycles": -0.3629083716906612,
+        "residual_steps": -55.88788924036182,
+        "alignment_velocity": 0.22200808764853197,
+        "alignment_corner": 0.009067678325653205,
+        "alignment_rate": 0.6666666666666666,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.31159134862916227,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.40130993860447556,
+            "rate_pct": 0.5,
+            "velocity_level": 0.4,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.967776678468538,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.3179723241191496,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.22931403690229624,
+            "rate_pct": 0.2,
+            "velocity_level": 0.2,
+            "rate_level": 0.2,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 3,
+        "row_kind": "sub_network",
+        "cols": [
+          9,
+          10,
+          11
+        ],
+        "feeds_subnets": [
+          3
+        ],
+        "rate_per_cycle": 31.058231707317074,
+        "mean_phase": 0.07050958020130194,
+        "R": 0.42158416658922154,
+        "leg_fundamental_phase": 0.2785580558838408,
+        "residual_cycles": -0.20804847568253887,
+        "residual_steps": -32.03946525511098,
+        "alignment_velocity": 0.37926906811356154,
+        "alignment_corner": 0.0128214855786953,
+        "alignment_rate": 0.3333333333333333,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.8415760583650926,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.3125664818972694,
+            "rate_pct": 0.5,
+            "velocity_level": 0.3,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.20601160393825488,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.28243504699988087,
+            "rate_pct": 0.1,
+            "velocity_level": 0.3,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.2953305231685938,
+            "rate_pct": 0.0,
+            "velocity_level": 0.3,
+            "rate_level": 0.0,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 4,
+        "row_kind": "sub_network",
+        "cols": [
+          12,
+          13,
+          14
+        ],
+        "feeds_subnets": [
+          4
+        ],
+        "rate_per_cycle": 23.029573170731705,
+        "mean_phase": 0.5558368343890658,
+        "R": 0.5267650632147913,
+        "leg_fundamental_phase": 0.15740740740740744,
+        "residual_cycles": 0.3984294269816584,
+        "residual_steps": 61.35813175517539,
+        "alignment_velocity": 0.04343225717800227,
+        "alignment_corner": -0.04171896361113981,
+        "alignment_rate": 0.0,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.2955798317359271,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 0.17813256487300458,
+            "rate_pct": 0.1,
+            "velocity_level": 0.2,
+            "rate_level": 0.1,
+            "correct": false
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.21215381750915002,
+            "rate_pct": 0.5,
+            "velocity_level": 0.2,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.6861117664483001,
+            "rate_pct": 1.0,
+            "velocity_level": 0.5,
+            "rate_level": 1.0,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 1.0,
+            "rate_pct": 0.5,
+            "velocity_level": 1.0,
+            "rate_level": 0.5,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.49963794646979964,
+            "rate_pct": 0.0,
+            "velocity_level": 0.5,
+            "rate_level": 0.0,
+            "correct": false
+          }
+        ],
+        "dead": false
+      },
+      {
+        "timing_neuron": 5,
+        "row_kind": "sub_network",
+        "cols": [
+          15,
+          16,
+          17
+        ],
+        "feeds_subnets": [
+          5
+        ],
+        "rate_per_cycle": 30.142682926829266,
+        "mean_phase": 0.3082496246883882,
+        "R": 0.4246752891096431,
+        "leg_fundamental_phase": 0.4452866577340686,
+        "residual_cycles": -0.13703703304568043,
+        "residual_steps": -21.103703089034788,
+        "alignment_velocity": 0.3544741852537737,
+        "alignment_corner": 0.010620033712946616,
+        "alignment_rate": 0.5,
+        "rate_phases": [
+          {
+            "channel": 0,
+            "velocity_pct": 0.290317507385975,
+            "rate_pct": 0.3,
+            "velocity_level": 0.3,
+            "rate_level": 0.3,
+            "correct": true
+          },
+          {
+            "channel": 1,
+            "velocity_pct": 1.0,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 2,
+            "velocity_pct": 0.8977289737589791,
+            "rate_pct": 1.0,
+            "velocity_level": 1.0,
+            "rate_level": 1.0,
+            "correct": true
+          },
+          {
+            "channel": 3,
+            "velocity_pct": 0.3138322113342386,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          },
+          {
+            "channel": 4,
+            "velocity_pct": 0.19910880020038435,
+            "rate_pct": 0.3,
+            "velocity_level": 0.2,
+            "rate_level": 0.3,
+            "correct": false
+          },
+          {
+            "channel": 5,
+            "velocity_pct": 0.2629064221680633,
+            "rate_pct": 0.2,
+            "velocity_level": 0.3,
+            "rate_level": 0.2,
+            "correct": false
+          }
+        ],
+        "dead": false
+      }
+    ]
+  },
+  "learned_routing_argmax": null,
+  "drive_gates": {
+    "dominant_channel": {
+      "tripod": [
+        3,
+        1,
+        4,
+        4,
+        1,
+        0
+      ],
+      "tripod_backwards": [
+        1,
+        3,
+        5,
+        2,
+        1,
+        4
+      ],
+      "tripod_right": [
+        0,
+        3,
+        0,
+        1,
+        5,
+        3
+      ],
+      "tripod_left": [
+        3,
+        0,
+        4,
+        0,
+        4,
+        0
+      ],
+      "ripple": [
+        4,
+        1,
+        2,
+        0,
+        1,
+        1
+      ],
+      "ripple_backwards": [
+        0,
+        3,
+        1,
+        4,
+        0,
+        3
+      ],
+      "ripple_right": [
+        5,
+        3,
+        1,
+        3,
+        5,
+        0
+      ],
+      "ripple_left": [
+        4,
+        0,
+        2,
+        0,
+        3,
+        1
+      ]
+    },
+    "channels_for_90pct_drive": [
+      [
+        5,
+        4,
+        4,
+        5,
+        4,
+        3
+      ],
+      [
+        4,
+        4,
+        4,
+        4,
+        4,
+        5
+      ],
+      [
+        5,
+        4,
+        5,
+        5,
+        4,
+        3
+      ],
+      [
+        4,
+        3,
+        4,
+        4,
+        4,
+        4
+      ],
+      [
+        3,
+        4,
+        3,
+        4,
+        4,
+        4
+      ],
+      [
+        4,
+        4,
+        4,
+        5,
+        4,
+        4
+      ],
+      [
+        4,
+        5,
+        4,
+        5,
+        4,
+        4
+      ],
+      [
+        4,
+        4,
+        5,
+        4,
+        4,
+        5
+      ]
+    ]
+  },
+  "alignment_score_note": "alignment_velocity / alignment_corner: how well the row's input spikes coincide with the joint's speed |dtheta/dt| / curvature |dtheta^2/dt^2|, both taken from the SMOOTH gait table at each step's exact phase (not the staircase per-step target). Per step, the demand at that step, or decayed credit for higher demand shortly AHEAD (horizons in alignment_horizons), never for demand behind it; averaged over the spikes and chance-anchored: 0 = random placement, 1 = every spike at the peak, <0 = spikes where demand is low (not bounded at -1; only compare positive values across joints). alignment_rate: per CPG phase (a burst's onset to the next burst onset), the joint's mean speed as a share of its fastest phase and the row's spikes as a share of the CPG burst, each rounded to the nearest count the drive LIF can produce on that burst; the score is the share of phases where the two match (per-phase values in rate_phases). Not chance-anchored; drive-LIF rows only. Scored over the plotted window [t_lo, t_hi).",
+  "residual_note": "residual = timing-neuron circular mean phase minus the phase of the first Fourier component of that leg's first gait-table column; a consistent reference, not a biomechanical footfall event",
+  "checkpoint": "best_model.pt",
+  "alignment_horizons": {
+    "velocity": 3.0,
+    "corner": 1.0
+  }
+}
